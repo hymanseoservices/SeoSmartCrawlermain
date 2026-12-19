@@ -78,3 +78,114 @@ def cancel_workflow_runs(repo: str, workflow_file: str, token: str, headers: dic
             if res.status_code in (202, 204):
                 cancelled += 1
     return cancelled
+
+
+# ---------------------------------------------------------------------------
+# Modern theme (sidebar, top bar, page headers, cards, buttons, tabs, tables)
+# Sirf CSS hai — kisi page ka logic ya data touch nahi hota.
+# ---------------------------------------------------------------------------
+_MODERN_CSS = """
+<style>
+.stApp, [data-testid="stMain"], [data-testid="stAppViewContainer"] { background: __BG__ !important; }
+[data-testid="stHeader"] { background: transparent !important; border-bottom: none !important; }
+.block-container { max-width: 1480px !important; padding-top: 1rem !important; }
+
+/* ---------- Sidebar ---------- */
+section[data-testid="stSidebar"], section[data-testid="stSidebar"] > div { background: __SIDEBAR__ !important; border-right: 1px solid __BORDER__ !important; }
+section[data-testid="stSidebar"] .brand-title { font-size: 19px !important; font-weight: 800 !important; color: __TEXT__ !important; }
+section[data-testid="stSidebar"] .ver-badge { background: __ACCENT_SOFT__ !important; color: __ACCENT__ !important; border: none !important; font-size: 11px !important; border-radius: 999px !important; padding: 2px 9px !important; }
+section[data-testid="stSidebar"] .plan-pill { background: transparent !important; border: none !important; color: __MUTED__ !important; padding-left: 0 !important; font-size: 11.5px !important; }
+section[data-testid="stSidebar"] div.stButton > button {
+    width: 100% !important; justify-content: flex-start !important; text-align: left !important;
+    border-radius: 10px !important; padding: 0.5rem 0.85rem !important; font-size: 14.5px !important;
+    box-shadow: none !important; transform: none !important; border: none !important; border-left: 3px solid transparent !important;
+}
+section[data-testid="stSidebar"] div.stButton > button[kind="secondary"] {
+    background: transparent !important; color: __MUTED__ !important; -webkit-text-fill-color: __MUTED__ !important; font-weight: 500 !important;
+}
+section[data-testid="stSidebar"] div.stButton > button[kind="secondary"]:hover {
+    background: __HOVER__ !important; color: __TEXT__ !important; -webkit-text-fill-color: __TEXT__ !important;
+}
+section[data-testid="stSidebar"] div.stButton > button[kind="primary"] {
+    background: __ACCENT_SOFT__ !important; color: __ACCENT__ !important; -webkit-text-fill-color: __ACCENT__ !important;
+    border-left: 3px solid __ACCENT__ !important; font-weight: 700 !important;
+}
+section[data-testid="stSidebar"] .sidebar-section-label {
+    font-size: 12.5px !important; font-weight: 700 !important; color: __TEXT__ !important; letter-spacing: .02em; margin-bottom: 6px;
+}
+
+/* ---------- Top bar ---------- */
+.app-topbar-title strong { font-size: 19px !important; font-weight: 800 !important; color: __TEXT__ !important; }
+.app-topbar-title span { color: __TEXT__ !important; font-size: 17px !important; font-weight: 700 !important; }
+.app-topbar-title small { color: __MUTED__ !important; background: __HOVER__; padding: 2px 8px; border-radius: 999px; }
+.status-pill { font-size: 12px !important; padding: 6px 12px !important; display: inline-flex !important; align-items: center; gap: 6px; }
+.status-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
+.status-active { background: #ecfdf5 !important; color: #047857 !important; border-color: #a7f3d0 !important; }
+.status-ready { background: #eff6ff !important; color: #1d4ed8 !important; border-color: #bfdbfe !important; }
+.status-idle { background: __HOVER__ !important; color: __MUTED__ !important; border-color: __BORDER__ !important; }
+
+/* ---------- Page header ---------- */
+.page-header-wrap { margin-bottom: 14px !important; }
+.page-header-wrap .eyebrow { display: none !important; }
+.page-main-title { font-size: 24px !important; font-weight: 800 !important; color: __TEXT__ !important; letter-spacing: -0.3px !important; }
+.page-sub-desc { color: __MUTED__ !important; font-size: 14px !important; }
+
+/* ---------- Cards / containers ---------- */
+[data-testid="stVerticalBlockBorderWrapper"] {
+    background: __CARD__ !important; border: 1px solid __BORDER__ !important; border-radius: 14px !important;
+    padding: 18px 22px !important; box-shadow: 0 1px 3px __SHADOW__ !important;
+}
+div[data-testid="stMetric"] {
+    background: __CARD__ !important; border: 1px solid __BORDER__ !important; border-left: 4px solid __ACCENT__ !important;
+    border-radius: 12px !important; box-shadow: none !important; transform: none !important; padding: 12px 16px !important;
+}
+div[data-testid="stMetric"]:hover { transform: none !important; box-shadow: 0 2px 8px __SHADOW__ !important; border-color: __BORDER__ !important; border-left-color: __ACCENT__ !important; }
+div[data-testid="stMetric"] [data-testid="stMetricValue"] {
+    background: none !important; -webkit-background-clip: initial !important;
+    color: __TEXT__ !important; -webkit-text-fill-color: __TEXT__ !important; font-size: 26px !important; font-weight: 800 !important;
+}
+div[data-testid="stMetric"] [data-testid="stMetricLabel"] { color: __MUTED__ !important; }
+
+/* ---------- Buttons ---------- */
+.main div.stButton > button[kind="primary"] {
+    background: linear-gradient(90deg, #4f46e5, #7c3aed) !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
+    border: none !important; border-radius: 10px !important; font-weight: 650 !important; box-shadow: none !important;
+}
+.main div.stButton > button[kind="primary"]:hover { filter: brightness(1.07); transform: none !important; box-shadow: 0 4px 12px rgba(79,70,229,.30) !important; }
+.main div.stButton > button[kind="secondary"] {
+    background: __CARD__ !important; border: 1px solid __BORDER__ !important; border-radius: 10px !important;
+    color: __TEXT__ !important; -webkit-text-fill-color: __TEXT__ !important; box-shadow: none !important; font-weight: 600 !important;
+}
+.main div.stButton > button[kind="secondary"]:hover { background: __HOVER__ !important; border-color: __ACCENT__ !important; transform: none !important; box-shadow: none !important; }
+div[data-testid="stDownloadButton"] button { border-radius: 10px !important; box-shadow: none !important; }
+
+/* ---------- Inputs / tabs / tables / progress ---------- */
+div[data-baseweb="input"] > div, div[data-baseweb="select"] > div, [data-testid="stTextInput"] input, textarea { border-radius: 10px !important; }
+[data-testid="stTabs"] [role="tablist"] { border-bottom: 1px solid __BORDER__ !important; gap: 6px; }
+[data-testid="stTabs"] button[role="tab"] { font-weight: 600 !important; color: __MUTED__ !important; }
+[data-testid="stTabs"] button[aria-selected="true"] { color: __ACCENT__ !important; }
+[data-testid="stTabs"] [data-baseweb="tab-highlight"] { background-color: __ACCENT__ !important; }
+[data-testid="stDataFrame"] { border: 1px solid __BORDER__ !important; border-radius: 12px !important; box-shadow: none !important; }
+[data-testid="stProgress"] [role="progressbar"] > div { background-color: __ACCENT__ !important; }
+.empty-state { border: 1px dashed __BORDER__ !important; border-radius: 14px !important; background: __CARD__ !important; }
+</style>
+"""
+
+_THEMES = {
+    "Light": {
+        "BG": "#f8fafc", "SIDEBAR": "#ffffff", "CARD": "#ffffff", "BORDER": "#e5e7eb", "TEXT": "#0f172a",
+        "MUTED": "#64748b", "ACCENT": "#4f46e5", "ACCENT_SOFT": "#eef2ff", "HOVER": "#f1f5f9", "SHADOW": "rgba(15,23,42,.06)",
+    },
+    "Dark": {
+        "BG": "#0b1220", "SIDEBAR": "#0f172a", "CARD": "#111a2e", "BORDER": "#25324a", "TEXT": "#e2e8f0",
+        "MUTED": "#94a3b8", "ACCENT": "#818cf8", "ACCENT_SOFT": "rgba(99,102,241,.18)", "HOVER": "rgba(148,163,184,.12)", "SHADOW": "rgba(0,0,0,.35)",
+    },
+}
+
+
+def apply_modern_theme(mode: str = "Light") -> None:
+    """Screenshot-style look: clean sidebar, top bar, cards, buttons. Purani theme ke baad call karein."""
+    css = _MODERN_CSS
+    for key, value in _THEMES.get(mode, _THEMES["Light"]).items():
+        css = css.replace(f"__{key}__", value)
+    st.markdown(css, unsafe_allow_html=True)
