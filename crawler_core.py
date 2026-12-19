@@ -3802,16 +3802,19 @@ def run_crawl(config=None, trigger="manual", db_path=None, log=None) -> dict:
     try:
         # ---- A. Categories -> article list ----
         to_crawl, seen_articles = [], set()
+        category_jobs_failed = 0
         known = known_crawled_articles() if not cfg["rescan_known_articles"] else set()
         for job in cfg["category_jobs"]:
             if time_left() <= 0:
                 status = "partial"; notes.append("Time limit reached before all categories were read"); break
             url = ensure_url(job.get("url") if isinstance(job, dict) else job)
             if not url:
+                category_jobs_failed += 1
                 notes.append(f"Invalid category URL: {job}"); continue
             log(f"[Category] {url}")
             info, err = detect_total_pages(url, delay, use_browser, hard_cap=1000, chain_cap=1000, progress_cb=log)
             if not info:
+                category_jobs_failed += 1
                 notes.append(f"{url}: {err}"); log(f"  failed: {err}"); continue
             p_from = max(1, int(job.get("page_from", 1))) if isinstance(job, dict) else 1
             p_to = job.get("page_to") if isinstance(job, dict) else None
@@ -3828,8 +3831,12 @@ def run_crawl(config=None, trigger="manual", db_path=None, log=None) -> dict:
                 seen_articles.add(r["Article URL"])
                 to_crawl.append(r["Article URL"])
             log(f"  pages {p_from}-{p_to}: {len(rows)} articles ({scanned} page(s) read)")
+        if cfg["category_jobs"] and category_jobs_failed == len(cfg["category_jobs"]):
+            status = "failed"
         record_scan_history_db("Backlink Finder", f"auto: {len(cfg['category_jobs'])} categories",
-                               stats["articles_found"], 0, details={"run_id": run_id, "trigger": trigger, "stage": "articles"})
+                               stats["articles_found"], 0,
+                               status="Failed" if status == "failed" else "Completed",
+                               details={"run_id": run_id, "trigger": trigger, "stage": "articles"})
 
         # ---- B. Articles -> backlinks ----
         run_backlinks = []
@@ -3952,7 +3959,7 @@ def main(argv=None) -> int:
     if args.run_queue:
         queue_summary = process_pending_queue(db_path=args.db, trigger=args.trigger)
         print(json.dumps(queue_summary, indent=2))
-        return 1 if queue_summary.get("failed", 0) and not queue_summary.get("completed", 0) else 0
+        return 1 if queue_summary.get("failed", 0) else 0
 
     cfg = load_crawl_config(args.config) if os.path.exists(args.config) else merge_crawl_config({})
     if not os.path.exists(args.config):

@@ -1,12 +1,5 @@
 {
-  "category_jobs": [
-    {
-      "name": "Example category (apni category URL se badlein)",
-      "url": "https://example.com/category/technology/",
-      "page_from": 1,
-      "page_to": 3
-    }
-  ],
+  "category_jobs": [],
   "extra_site_urls": [],
   "max_pages_per_category": 3,
   "article_limit": 300,
