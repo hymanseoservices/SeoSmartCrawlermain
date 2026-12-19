@@ -941,7 +941,7 @@ with st.sidebar:
     st.markdown(
         f"""
         <div class="brand-box">
-            <span style="font-size:21px;">🚀</span>
+            <span style="font-size:23px;">🕷️</span>
             <span class="brand-title">SEO Smart Crawler <span class="ver-badge">V{VERSION}</span></span>
         </div>
         <div class="plan-pill">∞ Unlimited • Pro Suite</div>
@@ -994,6 +994,7 @@ if "header_dark_mode" in st.session_state:
     st.session_state.theme_mode = "Dark" if st.session_state.header_dark_mode else "Light"
 apply_theme(st.session_state.theme_mode)
 render_hero(VERSION, st.session_state.plan_tier)
+ui_layout.apply_modern_theme(st.session_state.theme_mode)  # screenshot-style look (CSS only)
 plan_limits = TIER_LIMITS[st.session_state.plan_tier]
 page = st.session_state.active_page
 
