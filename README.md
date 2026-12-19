@@ -7,4 +7,4 @@ mydatabase
 
 ## Crawl queue history
 
-Backlink queue jobs rescan already-known articles, matching the manual Backlink Finder's behavior. Each workflow dispatch tags its pending jobs with a batch ID, which can be selected in the Crawl Queue view to see that run separately. Completed and failed queue rows can be cleared there; this only removes queue history and keeps crawl results in the database.
+Backlink queue jobs rescan already-known articles, matching the manual Backlink Finder's behavior. `queue_use_browser` enables the queue-only Playwright fallback for sites that challenge the Actions HTTP client; `use_browser` continues to control scheduled jobs independently. The Crawl Queue shows a diagnostic note when articles are found but no backlinks are extracted. Each workflow dispatch tags its pending jobs with a batch ID, which can be selected in the Crawl Queue view to see that run separately. Completed and failed queue rows can be cleared there; this only removes queue history and keeps crawl results in the database.
