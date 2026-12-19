@@ -1,8 +1,8 @@
 """
-ui_extras.py — additive, display-only helpers (CSS + metric chips) for the new Email Filters look.
+ui_extras.py — additive, display-only helpers (CSS + metric chips + step headers)
+for SEO Smart Crawler's upgraded layout.
 
-Is file mein koi crawl / database / extraction logic nahi hai. ui_layout.py ko bilkul nahi chheda gaya;
-ye uske theme tokens (_THEMES) ko reuse karti hai.
+Is file mein koi crawl / database / extraction logic nahi hai.
 """
 from html import escape
 
@@ -16,7 +16,7 @@ CATEGORY_COLORS = {
     "Names": "teal", "Support": "pink", "Other": "slate",
 }
 
-# Category -> (background, text) for spreadsheet "Type" cells. Pastel bg + dark text reads well in light AND dark tables.
+# Category -> (background, text) for spreadsheet "Type" cells.
 CATEGORY_BADGES = {
     "Info": ("#dbeafe", "#1e40af"), "Admin": ("#fef3c7", "#92400e"), "Sales": ("#d1fae5", "#065f46"),
     "Marketing": ("#ede9fe", "#5b21b6"), "Names": ("#ccfbf1", "#115e59"),
@@ -38,15 +38,31 @@ _EXTRA_CSS = """
 <style>
 /* ---------- Page head (breadcrumb style) ---------- */
 .ef-head { margin: 2px 0 14px 0; }
-.ef-crumb { font-size: 25px; font-weight: 800; color: __TEXT__; letter-spacing: -0.3px; line-height: 1.25; }
+.ef-crumb { font-size: 24px; font-weight: 800; color: __TEXT__; letter-spacing: -0.3px; line-height: 1.25; }
 .ef-crumb .sep { color: __MUTED__; font-weight: 500; margin: 0 9px; }
-.ef-head .page-sub-desc { margin: 4px 0 0 0; }
-.ef-card-title { font-size: 18px; font-weight: 750; color: __TEXT__; padding-top: 6px; }
-.ef-label { font-size: 13px; font-weight: 600; color: __MUTED__; margin: 0 0 6px 0; }
+.ef-head .page-sub-desc { margin: 4px 0 0 0; font-size: 13.5px; color: __MUTED__; }
+.ef-card-title { font-size: 17px; font-weight: 750; color: __TEXT__; padding-top: 4px; }
+.ef-label { font-size: 12.5px; font-weight: 650; color: __MUTED__; margin: 0 0 6px 0; }
+
+/* ---------- Step header badge (Backlink Finder 1/2/3) ---------- */
+.step-head { display: flex; align-items: center; gap: 10px; margin: 0 0 10px 0; }
+.step-num {
+    width: 24px; height: 24px; border-radius: 7px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 12.5px; font-weight: 800; color: #ffffff !important;
+    background: linear-gradient(135deg, #4f46e5, #7c3aed);
+    flex-shrink: 0;
+}
+.step-num.teal { background: linear-gradient(135deg, #0d9488, #10b981); }
+.step-num.purple { background: linear-gradient(135deg, #7c3aed, #6366f1); }
+.step-title { font-size: 15px; font-weight: 750; color: __TEXT__; }
 
 /* ---------- Metric chips ---------- */
-.mc-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 2px 0; }
-.mc-chip { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 10px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.mc-row { display: flex; flex-wrap: wrap; gap: 9px; margin: 2px 0; }
+.mc-chip {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 13px; border-radius: 10px; font-size: 13.5px; font-weight: 600; white-space: nowrap;
+}
 .mc-chip b { font-weight: 800; }
 .mc-blue { background: rgba(59,130,246,.12); color: __CHIP_BLUE__; }
 .mc-green { background: rgba(16,185,129,.12); color: __CHIP_GREEN__; }
@@ -57,15 +73,22 @@ _EXTRA_CSS = """
 .mc-slate { background: rgba(148,163,184,.18); color: __CHIP_SLATE__; }
 
 /* ---------- Table footer bar ---------- */
-.ef-foot { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: __MUTED__; padding: 10px 4px 0 4px; }
+.ef-foot {
+    display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;
+    font-size: 12.5px; color: __MUTED__; padding: 10px 4px 0 4px;
+    border-top: 1px solid __BORDER__; margin-top: 6px;
+}
 
 /* ---------- Sidebar: Crawler Settings card ---------- */
-section[data-testid="stSidebar"] [data-testid="stExpander"] { border: 1px solid __BORDER__ !important; border-radius: 12px !important; background: __CARD__ !important; }
-section[data-testid="stSidebar"] [data-testid="stExpander"] summary { font-weight: 700 !important; color: __TEXT__ !important; }
+section[data-testid="stSidebar"] [data-testid="stExpander"] {
+    border: 1px solid __BORDER__ !important; border-radius: 12px !important; background: __CARD__ !important;
+}
+section[data-testid="stSidebar"] [data-testid="stExpander"] summary {
+    font-weight: 700 !important; color: __TEXT__ !important;
+}
 </style>
 """
 
-# ui_layout's status pills / chips use light-only colours; make them readable on the dark theme.
 _DARK_FIXES_CSS = """
 <style>
 .status-active { background: rgba(16,185,129,.16) !important; color: #6ee7b7 !important; border-color: rgba(16,185,129,.40) !important; }
@@ -86,6 +109,27 @@ def apply(mode: str = "Light") -> None:
     for key, value in tokens.items():
         css = css.replace(f"__{key}__", value)
     st.markdown(css, unsafe_allow_html=True)
+
+
+def page_header(section: str, subtitle: str, desc: str = "") -> None:
+    """Breadcrumb page header matching the reference layout."""
+    desc_html = f'<p class="page-sub-desc">{escape(desc)}</p>' if desc else ""
+    st.markdown(
+        f'<div class="ef-head">'
+        f'<div class="ef-crumb">{escape(section)} <span class="sep">›</span> {escape(subtitle)}</div>'
+        f'{desc_html}</div>',
+        unsafe_allow_html=True,
+    )
+
+
+def step_header(num: str, title: str, color: str = "") -> None:
+    """Numbered step badge header (1, 2, 3) for workflow cards."""
+    cls = f"step-num {escape(color)}".strip()
+    st.markdown(
+        f'<div class="step-head"><span class="{cls}">{escape(str(num))}</span>'
+        f'<span class="step-title">{escape(title)}</span></div>',
+        unsafe_allow_html=True,
+    )
 
 
 def metric_chips(items) -> None:
