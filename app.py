@@ -1825,138 +1825,166 @@ elif page == "⚔️ Competitor Analysis":
         render_export_buttons(st.session_state.comp_gap_df, "competitor_backlink_gap", "Competitor Backlink Gap", key_prefix="comp_gap")
 
 # =========================================================
-# 19D. PAGE: EMAIL EXTRACTION (V21 — slow & deep)
+# 19D. PAGE: EMAIL EXTRACTION (V2.4 Pro Layout — slow & deep)
 # =========================================================
 elif page == "📧 Email Extraction":
     st.markdown(
         """
         <div class="page-header-wrap">
-            <div class="eyebrow">DEEP OUTREACH EMAIL INTELLIGENCE</div>
-            <h2 class="page-main-title">📧 Deep Email Extraction (Slow & Thorough)</h2>
-            <p class="page-sub-desc">Har site ke <b>Homepage • Contact • Terms • Privacy • About • Advertise • Business Inquiries</b> pages
-            ek ek karke scan hote hain (sitemap + footer links + fallback paths).
-            Emails teen columns mein: <b>Same Domain</b> (site@ ki emails) • <b>Gmail / Free Mail</b> •
-            <b>Other Domain</b>. Hidden / obfuscated emails bhi pakde jaate hain.</p>
+            <h2 class="page-main-title">Email Extraction › Deep Email Extractor &amp; Crawler</h2>
+            <p class="page-sub-desc">Target URLs to extract verified email addresses using Playwright &amp; smart scraping —
+            <b>Homepage • Contact • Terms • Privacy • About • Advertise</b> pages ek ek karke scan hote hain.</p>
         </div>
         """,
         unsafe_allow_html=True,
     )
+
+    urls, backlink_map = [], {}
     with st.container(border=True):
-        tab1, tab2, tab3 = st.tabs(["🔗 From Backlinks (Session)", "📂 Upload URL File", "✍️ Manual URL Input"])
-        urls, backlink_map = [], {}
-        with tab1:
-            has_imports = False
-            if st.session_state.backlink_df is not None and not st.session_state.backlink_df.empty:
-                bl = st.session_state.backlink_df
-                st.caption(f"Backlink Finder se {bl['Root Domain'].nunique()} unique domains mile.")
-                if st.checkbox("Use Backlink Finder results", value=True, key="em_use_bl"):
-                    has_imports = True
-                    for rd, grp in bl.groupby("Root Domain"):
-                        site = grp["Backlink URL"].iloc[0]
-                        urls.append(site)
-                        backlink_map[site] = {
-                            "Backlink URL(s)": " | ".join(grp["Backlink URL"].unique()[:20]),
-                            "Backlink Count": len(grp),
-                            "Source Article URL": " | ".join(grp["Source Article URL"].unique()[:5]),
-                        }
-            if st.session_state.unique_domain_df is not None and not st.session_state.unique_domain_df.empty:
-                src_df = st.session_state.unique_domain_df
-                st.caption(f"Unique Domain Finder se {len(src_df)} domains mile.")
-                if st.checkbox("Also import Unique Domain Finder results", value=False, key="em_use_ud"):
-                    has_imports = True
-                    for _, r in src_df.iterrows():
-                        site = r["Representative URL"]
-                        if site not in urls:
-                            urls.append(site)
-                        backlink_map[site] = {
-                            "Backlink URL(s)": r.get("All Matched URLs", site),
-                            "Backlink Count": r.get("Matched URLs Count", 1),
-                            "Source Article URL": "",
-                        }
-            if not has_imports:
-                st.info("Pehle Backlink Finder ya Unique Domain Finder chalayein, ya file/manual input use karein.")
-        with tab2:
-            uploaded_file = st.file_uploader("Upload CSV or TXT file", type=["csv", "txt"], key="email_upload")
-            if uploaded_file:
-                urls = parse_uploaded_urls(uploaded_file)
-                backlink_map = {}
-                st.info(f"{len(urls)} valid unique URLs loaded.")
-        with tab3:
-            manual_urls = st.text_area("Enter one website URL per line", height=160, placeholder="https://example.com\nhttps://example.org")
+        st.markdown("### ⚙️ Deep Email Extraction Settings")
+
+        # Side-by-side layout: Manual URLs (Left) | Upload CSV/TXT + Import from Backlink Finder (Right)
+        top_left, top_right = st.columns([1.15, 1])
+        with top_left:
+            manual_urls = st.text_area(
+                "Manual URLs Input (one per line)",
+                height=165,
+                placeholder="https://example.com\nhttps://example.org\nhttps://technewsblog.com",
+                key="email_manual_urls_v24",
+            )
             if manual_urls.strip():
                 urls = parse_raw_url_list(manual_urls.splitlines())
                 backlink_map = {}
+
+        with top_right:
+            uploaded_file = st.file_uploader(
+                "Upload URL File (CSV / TXT)",
+                type=["csv", "txt"],
+                key="email_upload",
+                help="Supports list of domains, up to 5,000 lines",
+            )
+            if uploaded_file:
+                urls = parse_uploaded_urls(uploaded_file)
+                backlink_map = {}
+                st.caption(f"✅ {len(urls)} valid unique URLs loaded from file.")
+
+            has_bl_session = st.session_state.backlink_df is not None and not st.session_state.backlink_df.empty
+            has_ud_session = st.session_state.unique_domain_df is not None and not st.session_state.unique_domain_df.empty
+
+            imp_c1, imp_c2 = st.columns([1.2, 1])
+            with imp_c1:
+                use_bl_imp = st.checkbox(
+                    "Import from Backlink Finder",
+                    value=has_bl_session and not manual_urls.strip() and not uploaded_file,
+                    key="em_use_bl",
+                )
+            with imp_c2:
+                use_ud_imp = st.checkbox(
+                    "Also Unique Domains",
+                    value=False,
+                    key="em_use_ud",
+                )
+
+            if use_bl_imp and has_bl_session and not manual_urls.strip() and not uploaded_file:
+                bl = st.session_state.backlink_df
+                for rd, grp in bl.groupby("Root Domain"):
+                    site = grp["Backlink URL"].iloc[0]
+                    urls.append(site)
+                    backlink_map[site] = {
+                        "Backlink URL(s)": " | ".join(grp["Backlink URL"].unique()[:20]),
+                        "Backlink Count": len(grp),
+                        "Source Article URL": " | ".join(grp["Source Article URL"].unique()[:5]),
+                    }
+                st.caption(f"✓ {bl['Root Domain'].nunique()} Unique Domains Imported from Backlink Finder")
+            if use_ud_imp and has_ud_session and not manual_urls.strip() and not uploaded_file:
+                src_df = st.session_state.unique_domain_df
+                for _, r in src_df.iterrows():
+                    site = r["Representative URL"]
+                    if site not in urls:
+                        urls.append(site)
+                    backlink_map[site] = {
+                        "Backlink URL(s)": r.get("All Matched URLs", site),
+                        "Backlink Count": r.get("Matched URLs Count", 1),
+                        "Source Article URL": "",
+                    }
+                st.caption(f"✓ {len(src_df)} domains available from Unique Domain Finder")
 
         preselected_urls = st.session_state.get("email_preselected_urls")
         if preselected_urls:
             urls = parse_raw_url_list(preselected_urls)
             backlink_map = {}
-            st.info(f"{len(urls)} domains imported from Unique Domain Finder.")
+            st.info(f"✓ {len(urls)} domains imported from Unique Domain Finder.")
 
-        o1, o2, o3 = st.columns(3)
+        # Controls Row: Max Pages | Parallel Workers | Keep & Skip Patterns
+        o1, o2, o3 = st.columns([0.85, 0.85, 1.6])
         with o1:
-            scan_contacts = st.checkbox("Deep scan (Contact / Terms / Privacy / About / Advertise)", value=True)
+            max_pages_site = st.number_input("Max Pages per Site", 5, 80, DEFAULT_EMAIL_MAX_PAGES)
         with o2:
-            max_pages_site = st.number_input("Max pages per website", 5, 80, DEFAULT_EMAIL_MAX_PAGES)
+            workers = st.number_input("Parallel Workers", 1, 10, 3, disabled=use_browser)
         with o3:
-            workers = st.number_input("Parallel workers", 1, 10, 3, disabled=use_browser)
-        dedupe_root = st.checkbox("Ek root domain ko sirf ek dafa scan karo", value=True)
-        priority_pages = st.multiselect(
-            "Priority pages",
-            ["Home", "About", "Contact", "FAQ"],
-            default=["Home", "About", "Contact", "FAQ"],
-            key="email_priority_pages",
-        )
-        pre_domain_cfg = render_domain_filter_panel(
-            "em_pre",
-            title="🌐 Domain Filter — scan se pehle (junk / unwanted sites skip karo)",
-            help_text="Yahan ki settings scan shuru hone se pehle URL list par lagti hain, is se time bachta hai. "
-                      "Priority: My blacklist → Exclude list → Junk domains → TLD rule → Include list.",
-        )
-        filter_col1, filter_col2 = st.columns(2)
-        with filter_col1:
             keep_tlds = st.multiselect(
-                "Keep email domains",
+                "Keep Email Domains",
                 [".com", ".org", ".net", ".edu"],
                 default=[".com", ".org", ".net", ".edu"],
                 key="email_keep_tlds",
             )
-        with filter_col2:
+
+        p1, p2 = st.columns([1.4, 1])
+        with p1:
             skip_patterns_text = st.text_input(
-                "Skip email patterns (comma-separated)",
+                "Skip Email Patterns (comma-separated)",
                 value="no-reply, abuse, privacy, spamtrap",
                 key="email_skip_patterns",
             )
-        skip_patterns = [
-            pattern.strip().lower()
-            for pattern in re.split(r"[,;\n]+", skip_patterns_text)
-            if pattern.strip()
-        ]
+            skip_patterns = [
+                pattern.strip().lower()
+                for pattern in re.split(r"[,;\n]+", skip_patterns_text)
+                if pattern.strip()
+            ]
+        with p2:
+            priority_pages = st.multiselect(
+                "Priority Pages",
+                ["Home", "About", "Contact", "FAQ"],
+                default=["Home", "About", "Contact", "FAQ"],
+                key="email_priority_pages",
+            )
 
-        # Optional proxy is applied only while Email Extraction is running.
-        proxy_input = st.text_input(
-            "Optional Proxy (blank = direct connection)",
-            value="",
-            placeholder="http://username:password@proxy-host:port",
-            type="password",
-            key="email_optional_proxy",
-            help="HTTP/HTTPS proxy URL. Leave blank to scan without a proxy.",
-        ).strip()
+        chk1, chk2, chk3 = st.columns([1.3, 1.1, 1.2])
+        with chk1:
+            scan_contacts = st.checkbox("Deep scan (Contact / Terms / Privacy / About / Advertise)", value=True)
+        with chk2:
+            dedupe_root = st.checkbox("Ek root domain ko sirf ek dafa scan karo", value=True)
+        with chk3:
+            proxy_input = st.text_input(
+                "Optional Proxy (blank = direct)",
+                value="",
+                placeholder="http://user:pass@host:port",
+                type="password",
+                key="email_optional_proxy",
+            ).strip()
+
+        pre_domain_cfg = render_domain_filter_panel(
+            "em_pre",
+            title="🌐 Domain Filter — scan se pehle (junk / unwanted sites skip karo)",
+            help_text="Yahan ki settings scan shuru hone se pehle URL list par lagti hain.",
+        )
 
         email_delay = max(float(delay), 0.15)
         st.caption(
-            f"⏱️ Har request ke beech {email_delay:.1f} second ka delay hai (sidebar se badhayein to aur slow hoga). "
-            "Ek site mein 10 se 40 second lag sakte hain."
+            f"⏱️ Request delay: {email_delay:.2f}s (sidebar se change karein). Ek site mein 10–40s lag sakte hain."
         )
 
-        if st.button("🐢 Start Deep Email Extraction", type="primary", use_container_width=True) and _live_scrape_allowed():
+        btn_col, prog_col = st.columns([1.15, 2.2])
+        with btn_col:
+            start_btn = st.button("⚡ Start Deep Email Extraction", type="primary", use_container_width=True)
+        with prog_col:
+            status_slot = st.empty()
+
+        if start_btn and _live_scrape_allowed():
             if pre_domain_cfg["active"] and urls:
                 urls, skipped_by_domain = filter_urls_by_domain(urls, pre_domain_cfg)
                 if skipped_by_domain:
-                    st.warning(
-                        f"🌐 Domain filter ne {len(skipped_by_domain)} site(s) scan se hata di. "
-                        "Agar saari sites hat gayi hain to filter dheela karein."
-                    )
+                    st.warning(f"🌐 Domain filter ne {len(skipped_by_domain)} site(s) scan se hata di.")
                     with st.expander(f"Skipped sites ({len(skipped_by_domain)})"):
                         st.dataframe(
                             pd.DataFrame(skipped_by_domain, columns=["Website", "Reason"]),
@@ -1973,7 +2001,6 @@ elif page == "📧 Email Extraction":
             if not urls:
                 st.error("Please upload a URL file or enter valid URLs.")
             else:
-                # Validate the optional proxy before starting; never save credentials to disk.
                 proxy_url = ""
                 if proxy_input:
                     parsed_proxy = urlparse(proxy_input if "://" in proxy_input else "http://" + proxy_input)
@@ -1982,7 +2009,7 @@ elif page == "📧 Email Extraction":
                         st.stop()
                     proxy_url = proxy_input if "://" in proxy_input else "http://" + proxy_input
 
-                progress = st.progress(0, text="Scan shuru ho raha hai...")
+                progress = status_slot.progress(0, text="Crawling status: starting...")
                 monitor = st.empty()
                 records, t0 = [], time.time()
                 worker_lock = threading.Lock()
@@ -2029,7 +2056,8 @@ elif page == "📧 Email Extraction":
                                     site, {"emails": {}, "errors": [str(exc)[:150]], "pages": [], "page_log": [],
                                      "socials": set(), "phones": set(), "title": "", "is_live": False, "kinds": set()},
                                 ))
-                            progress.progress(i / len(urls), text=f"Done {i}/{len(urls)} • {round(time.time() - t0, 1)}s • last: {site}")
+                            pct = int((i / len(urls)) * 100)
+                            progress.progress(i / len(urls), text=f"Crawling status: {pct}% ({i}/{len(urls)} Sites Scanned) • {round(time.time() - t0, 1)}s")
                             with worker_lock:
                                 snapshot = [{"Website": k, **v} for k, v in worker_status.items()]
                             monitor.dataframe(pd.DataFrame(snapshot), use_container_width=True, hide_index=True)
@@ -2056,14 +2084,15 @@ elif page == "📧 Email Extraction":
 
     if st.session_state.email_df is not None:
         email_df = st.session_state.email_df
+        live_cnt = int((email_df["Site Status"] == "Live").sum())
+        dead_cnt = int((email_df["Site Status"] == "Dead").sum())
         ui_layout.stat_cards([
-            ("Sites Scanned", len(email_df), "indigo"),
-            ("Live / Dead", f"{int((email_df['Site Status'] == 'Live').sum())} / {int((email_df['Site Status'] == 'Dead').sum())}", "teal"),
-            ("Emails Extracted", int(email_df["Email Count"].sum()), "amber"),
-            ("Same Domain Emails", int(email_df["Same Domain Count"].sum()), "green"),
-            ("Gmail / Free Mail", int(email_df["Free Mail Count"].sum()), "indigo"),
-            ("Other Domain", int(email_df["Other Domain Count"].sum()), "red"),
+            ("Sites Scanned", f"{len(email_df)}", "indigo", f"{live_cnt} Live • {dead_cnt} Dead"),
+            ("Emails Extracted", f"{int(email_df['Email Count'].sum())}", "teal", "Total Discovered"),
+            ("Same Domain Emails", f"{int(email_df['Same Domain Count'].sum())}", "green", "Direct / Outreach"),
+            ("Free Mail / Other", f"{int(email_df['Free Mail Count'].sum())} / {int(email_df['Other Domain Count'].sum())}", "red", "Gmail & Other"),
         ])
+
         all_email_addresses = sorted(set(
             address.lower()
             for address in re.findall(
@@ -2072,62 +2101,41 @@ elif page == "📧 Email Extraction":
                 flags=re.IGNORECASE,
             )
         ))
-        if st.button(
-            f"📋 Copy All Emails ({len(all_email_addresses)})",
-            key="email_extraction_copy_all",
-            disabled=not all_email_addresses,
-        ):
-            import streamlit.components.v1 as components
-            components.html(
-                f"<script>navigator.clipboard.writeText({json.dumps(chr(10).join(all_email_addresses))});</script>",
-                height=1,
-            )
-            st.success(f"Copied {len(all_email_addresses)} unique email addresses.")
 
         with st.container(border=True):
-            st.markdown("#### 🔍 Filter & Sort")
-            fc1, fc2, fc3, fc4 = st.columns([1.2, 1.3, 1.3, 1.5])
-            with fc1:
-                only_with_emails = st.checkbox("Sirf wo sites jahan email mili", value=False, key="em_only_with")
-                only_same = st.checkbox("Sirf Same Domain emails wali sites", value=False, key="em_only_same")
-                only_gmail = st.checkbox("Sirf Gmail / Free Mail wali sites", value=False, key="em_only_gmail")
-                hide_vendor_sites = st.checkbox("🚫 Vendor / Multi-Niche sites hide karo", value=False, key="em_hide_vendor")
-            with fc2:
-                site_type_filter = st.multiselect(
-                    "Site Type",
-                    sorted(email_df["Site Type"].unique()),
-                    key="em_site_type_f",
-                )
-            with fc3:
-                live_status_filter = st.multiselect(
-                    "Live / Dead Status",
-                    sorted(email_df["Site Status"].unique()),
-                    key="em_live_f",
-                )
-            with fc4:
-                search_q = st.text_input("Search domain / email / page", "", key="em_search_q")
+            # Action Header Bar matching mockup
+            hdr_title, hdr_search, hdr_copy = st.columns([1.4, 1.4, 0.9])
+            with hdr_title:
+                st.markdown("### Extracted Emails Results")
+            with hdr_search:
+                search_q = st.text_input("Search emails, domains, or pages...", "", key="em_search_q", label_visibility="collapsed", placeholder="Search emails, domains, or pages...")
+            with hdr_copy:
+                if st.button(f"📋 Copy All ({len(all_email_addresses)})", key="email_extraction_copy_all", disabled=not all_email_addresses, use_container_width=True):
+                    import streamlit.components.v1 as components
+                    components.html(
+                        f"<script>navigator.clipboard.writeText({json.dumps(chr(10).join(all_email_addresses))});</script>",
+                        height=1,
+                    )
+                    st.success(f"Copied {len(all_email_addresses)} unique email addresses.")
 
-            sc1, sc2 = st.columns([2, 1])
-            with sc1:
-                sort_col = st.selectbox(
-                    "Sort Results By Column",
-                    [
-                        "Quality",
-                        "Same Domain Count",
-                        "Free Mail Count",
-                        "Other Domain Count",
-                        "Email Count",
-                        "Hidden / Obfuscated Count",
-                        "Site Status",
-                        "Site Type",
-                        "Root Domain",
-                    ],
-                    key="em_sort_col",
-                )
-            with sc2:
-                sort_dir = st.radio("Sort Order", ["Top to Bottom", "Bottom to Top"], horizontal=True, key="em_sort_dir")
-
-            post_domain_cfg = render_domain_filter_panel("em_post")
+            with st.expander("🔍 Filter & Sort Options", expanded=False):
+                fc1, fc2, fc3 = st.columns(3)
+                with fc1:
+                    only_with_emails = st.checkbox("Sirf wo sites jahan email mili", value=False, key="em_only_with")
+                    only_same = st.checkbox("Sirf Same Domain emails", value=False, key="em_only_same")
+                    only_gmail = st.checkbox("Sirf Gmail / Free Mail", value=False, key="em_only_gmail")
+                    hide_vendor_sites = st.checkbox("🚫 Vendor sites hide karo", value=False, key="em_hide_vendor")
+                with fc2:
+                    site_type_filter = st.multiselect("Site Type", sorted(email_df["Site Type"].unique()), key="em_site_type_f")
+                    live_status_filter = st.multiselect("Live / Dead Status", sorted(email_df["Site Status"].unique()), key="em_live_f")
+                with fc3:
+                    sort_col = st.selectbox(
+                        "Sort By",
+                        ["Quality", "Same Domain Count", "Free Mail Count", "Other Domain Count", "Email Count", "Root Domain"],
+                        key="em_sort_col",
+                    )
+                    sort_dir = st.radio("Order", ["Top to Bottom", "Bottom to Top"], horizontal=True, key="em_sort_dir")
+                post_domain_cfg = render_domain_filter_panel("em_post")
 
             display_email_df = email_df.copy()
             if only_with_emails:
@@ -2142,29 +2150,20 @@ elif page == "📧 Email Extraction":
                 display_email_df = display_email_df[display_email_df["Site Type"].isin(site_type_filter)]
             if live_status_filter:
                 display_email_df = display_email_df[display_email_df["Site Status"].isin(live_status_filter)]
-            display_email_df, _dom_removed = apply_domain_filter_df(
-                display_email_df, post_domain_cfg, ["Root Domain", "Website"]
-            )
+            display_email_df, _dom_removed = apply_domain_filter_df(display_email_df, post_domain_cfg, ["Root Domain", "Website"])
             if _dom_removed:
                 st.caption(f"🌐 Domain filter ne {sum(_dom_removed.values())} site(s) hide ki — {format_filter_reasons(_dom_removed)}")
             if search_q.strip():
                 ql = search_q.strip().lower()
                 display_email_df = display_email_df[display_email_df.astype(str).apply(lambda r: ql in " ".join(r).lower(), axis=1)]
-
             if not display_email_df.empty and sort_col in display_email_df.columns:
-                asc = sort_dir == "Top to Bottom"
-                display_email_df = display_email_df.sort_values(by=sort_col, ascending=asc).reset_index(drop=True)
+                display_email_df = display_email_df.sort_values(by=sort_col, ascending=(sort_dir == "Top to Bottom")).reset_index(drop=True)
 
-            st.markdown("### 📊 Complete Results (Same Domain • Gmail / Free Mail • Other Domain)")
             st.dataframe(display_email_df, use_container_width=True, hide_index=True)
 
             render_export_buttons(
-                display_email_df,
-                "email_deep_report",
-                "Deep Email Extraction Report",
-                key_prefix="em_std",
-                section_label="📊 Export Complete Report (Excel filter ke saath)",
-                box_class="export-box-extracted",
+                display_email_df, "email_deep_report", "Deep Email Extraction Report",
+                key_prefix="em_std", section_label="📊 Export Complete Report", box_class="export-box-extracted",
             )
 
             outreach_cols = [
@@ -2181,23 +2180,14 @@ elif page == "📧 Email Extraction":
             st.markdown("### 🎯 Outreach Export (Category-wise columns)")
             st.dataframe(outreach_df, use_container_width=True, hide_index=True)
             render_export_buttons(
-                outreach_df,
-                "outreach_emails_categorized",
-                "Outreach Emails (Categorized)",
-                key_prefix="em_outreach",
-                section_label="🎯 Export Outreach File (Category columns + Gmail + Other Domain)",
-                box_class="export-box-outreach",
-                btn_labels=(
-                    "🎯 Outreach Excel (.xlsx)",
-                    "📝 Outreach Notepad (.txt)",
-                    "🚀 Outreach CSV (.csv)",
-                ),
+                outreach_df, "outreach_emails_categorized", "Outreach Emails (Categorized)",
+                key_prefix="em_outreach", section_label="🎯 Export Outreach File", box_class="export-box-outreach",
+                btn_labels=("🎯 Outreach Excel (.xlsx)", "📝 Outreach Notepad (.txt)", "🚀 Outreach CSV (.csv)"),
             )
             email_report_panel(outreach_df, "email_report", default_filename="outreach_emails_report.xlsx")
 
-            with st.expander("🔎 Page-by-page scan log (kaunsa page scan hua aur kya mila)"):
-                log_df = display_email_df[["Website", "Pages Scanned", "Page Log", "Errors"]].copy()
-                st.dataframe(log_df, use_container_width=True, hide_index=True)
+            with st.expander("🔎 Page-by-page scan log"):
+                st.dataframe(display_email_df[["Website", "Pages Scanned", "Page Log", "Errors"]].copy(), use_container_width=True, hide_index=True)
 
 # =========================================================
 # 19D-1. PAGE: EMAIL FILTERS & MULTI-SELECT ORGANIZER
