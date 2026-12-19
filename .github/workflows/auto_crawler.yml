@@ -110,7 +110,15 @@ jobs:
             echo "No previous data branch found — starting fresh."
           fi
 
-      - name: Run crawler
+      - name: Process SQLite crawl queue (Pending URLs first)
+        continue-on-error: true
+        env:
+          TRIGGER: ${{ github.event_name }}
+          CRAWLER_PROXY_URL: ${{ secrets.CRAWLER_PROXY_URL }}
+        run: |
+          python crawler_core.py --db "$DB_PATH" --trigger "$TRIGGER" --run-queue
+
+      - name: Run normal config crawler jobs
         id: crawl
         env:
           TRIGGER: ${{ github.event_name }}
@@ -131,6 +139,7 @@ jobs:
         run: |
           python crawler_core.py --storage-report --db "$DB_PATH" --threshold-mb "$STORAGE_THRESHOLD_MB" | tee /tmp/size.json
           SIZE_MB=$(python -c "import json;print(json.load(open('/tmp/size.json'))['size_mb'])")
+          THRESHOLD=$(python -c "import json;print(json.load(open('/tmp/size.json'))['threshold_mb'])")
           OVER=$(python -c "import json;print(str(json.load(open('/tmp/size.json'))['over_threshold']).lower())")
           FINAL="$WRITE_REPO"
           SWITCHED=false
@@ -140,9 +149,9 @@ jobs:
           elif [ "$OVER" = "true" ]; then
             if [ -n "$NEXT_DATA_REPO" ] && [ "$NEXT_DATA_REPO" != "$WRITE_REPO" ]; then
               FINAL="$NEXT_DATA_REPO"; SWITCHED=true
-              echo "::warning::Database is ${SIZE_MB} MB (threshold ${STORAGE_THRESHOLD_MB} MB) — switching data repo to $FINAL"
+              echo "::warning::Database is ${SIZE_MB} MB (threshold ${THRESHOLD} MB) — switching data repo to $FINAL"
             else
-              echo "::warning::Database is ${SIZE_MB} MB (threshold ${STORAGE_THRESHOLD_MB} MB). Set repo variable NEXT_DATA_REPO (or run manually with target_repo) to move to another repository."
+              echo "::warning::Database is ${SIZE_MB} MB (threshold ${THRESHOLD} MB). Set repo variable NEXT_DATA_REPO (or run manually with target_repo) to move to another repository."
             fi
           fi
           HARD_BLOCK=false
@@ -155,7 +164,7 @@ jobs:
           echo "hard_block=$HARD_BLOCK" >> "$GITHUB_OUTPUT"
           {
             echo "### Data storage"
-            echo "- Database size: **${SIZE_MB} MB** (threshold ${STORAGE_THRESHOLD_MB} MB)"
+            echo "- Database size: **${SIZE_MB} MB** (threshold ${THRESHOLD} MB)"
             echo "- Data repo for this run: \`$FINAL\` (branch \`$DATA_BRANCH\`)"
             [ "$SWITCHED" = "true" ] && echo "- 🔀 Repository switched this run"
           } >> "$GITHUB_STEP_SUMMARY"
