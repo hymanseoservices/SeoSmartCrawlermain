@@ -37,6 +37,7 @@ from bs4 import BeautifulSoup, Comment
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 import streamlit as st
+import ui_layout  # additive UI helpers (stat cards / chips / stop workflow)
 
 # =========================================================
 # 1. PAGE CONFIGURATION  (heavy scraping ab crawler_core.py / GitHub Actions mein hoti hai)
@@ -1156,10 +1157,11 @@ if page == "🔗 Backlink Finder":
         article_df = st.session_state.article_df
         backlink_df = st.session_state.backlink_df
         st.markdown("### Latest Crawl Results")
-        m1, m2, m3 = st.columns(3)
-        m1.metric("Articles Scanned", len(article_df))
-        m2.metric("Backlinks Extracted", len(backlink_df))
-        m3.metric("Unique Domains", backlink_df["Root Domain"].nunique() if not backlink_df.empty else 0)
+        ui_layout.stat_cards([
+            ("Articles Scanned", len(article_df), "indigo"),
+            ("Total Backlinks Extracted", len(backlink_df), "teal"),
+            ("Unique Root Domains", backlink_df["Root Domain"].nunique() if not backlink_df.empty else 0, "amber"),
+        ])
 
         if backlink_df.empty:
             st.info("No external backlinks were found in the article bodies.")
@@ -1255,6 +1257,11 @@ if page == "🔗 Backlink Finder":
                         ),
                         axis=1,
                     )
+                    ui_layout.status_chips([
+                        (f"200 OK: {int(counts.get('Live', 0))}", "green"),
+                        (f"301 Redirect: {int(counts.get('Redirect', 0))}", "amber"),
+                        (f"404 Broken: {int(counts.get('Broken', 0))}", "red"),
+                    ])
                     v1, v2, v3, v4 = st.columns(4)
                     v1.metric("Live", int(counts.get("Live", 0)))
                     v2.metric("Broken", int(counts.get("Broken", 0)))
@@ -1343,10 +1350,11 @@ elif page == "🌐 Unique Domain Finder":
         dup_df = st.session_state.duplicate_domain_df
         all_df = st.session_state.all_grouped_domain_df
         summary = st.session_state.domain_summary
-        k1, k2, k3 = st.columns(3)
-        k1.metric("Total URLs Analyzed", summary["total_urls"])
-        k2.metric("Unique Root Domains", summary["unique_domains"])
-        k3.metric("Same-Domain / Duplicate URLs", summary["duplicate_domain_urls"])
+        ui_layout.stat_cards([
+            ("Total URLs Processed", summary["total_urls"], "indigo"),
+            ("Unique Root Domains", summary["unique_domains"], "teal"),
+            ("Duplicate URLs Removed", summary["duplicate_domain_urls"], "amber"),
+        ])
         with st.container(border=True):
             output_mode = st.radio(
                 "Select which URL list to display and export:",
@@ -1954,13 +1962,14 @@ elif page == "📧 Email Extraction":
 
     if st.session_state.email_df is not None:
         email_df = st.session_state.email_df
-        c1, c2, c3, c4, c5, c6 = st.columns(6)
-        c1.metric("Websites Scanned", len(email_df))
-        c2.metric("Live / Dead", f"{int((email_df['Site Status'] == 'Live').sum())} / {int((email_df['Site Status'] == 'Dead').sum())}")
-        c3.metric("Total Emails", int(email_df["Email Count"].sum()))
-        c4.metric("Same Domain Emails", int(email_df["Same Domain Count"].sum()))
-        c5.metric("Gmail / Free Mail", int(email_df["Free Mail Count"].sum()))
-        c6.metric("Other Domain", int(email_df["Other Domain Count"].sum()))
+        ui_layout.stat_cards([
+            ("Sites Scanned", len(email_df), "indigo"),
+            ("Live / Dead", f"{int((email_df['Site Status'] == 'Live').sum())} / {int((email_df['Site Status'] == 'Dead').sum())}", "teal"),
+            ("Emails Extracted", int(email_df["Email Count"].sum()), "amber"),
+            ("Same Domain Emails", int(email_df["Same Domain Count"].sum()), "green"),
+            ("Gmail / Free Mail", int(email_df["Free Mail Count"].sum()), "indigo"),
+            ("Other Domain", int(email_df["Other Domain Count"].sum()), "red"),
+        ])
         all_email_addresses = sorted(set(
             address.lower()
             for address in re.findall(
@@ -3371,6 +3380,21 @@ elif page == "📋 Crawl Queue":
                     )
                 except Exception as exc:
                     st.error(f"Workflow start failed: {str(exc)[:350]}")
+        if st.button("⏹ Stop Execution", use_container_width=True, key="crawl_queue_stop_workflow",
+                     help="GitHub Actions ke queued / running workflow runs cancel karta hai. Crawl results database me safe rehte hain."):
+            if not queue_token:
+                st.error("GitHub token required hai.")
+            else:
+                try:
+                    n_cancelled = ui_layout.cancel_workflow_runs(
+                        queue_workflow_repo, rcfg["workflow_file"], queue_token, _gh_headers(queue_token)
+                    )
+                    if n_cancelled:
+                        st.warning(f"⏹ {n_cancelled} workflow run(s) cancel kar diye gaye.")
+                    else:
+                        st.info("Koi queued / running workflow nahi mila.")
+                except Exception as exc:
+                    st.error(f"Stop failed: {str(exc)[:300]}")
 
     queue_df = load_queue_df()
     if queue_df.empty:
@@ -3398,13 +3422,14 @@ elif page == "📋 Crawl Queue":
         st.markdown("### 📊 Live queue status")
         if _selected_batch == "Latest workflow" and _batch_ids:
             st.caption(f"Showing only workflow batch `{_batch_ids[0]}`. Select All workflows to see history.")
-        qm1, qm2, qm3, qm4, qm5 = st.columns(5)
         qstatus = _visible_queue["status"].astype(str)
-        qm1.metric("⏳ Pending", int((qstatus == "Pending").sum()))
-        qm2.metric("🔄 Running", int((qstatus == "Running").sum()))
-        qm3.metric("🟠 Retrying", int((qstatus == "Retrying").sum()))
-        qm4.metric("✅ Completed", int((qstatus == "Completed").sum()))
-        qm5.metric("❌ Failed", int((qstatus == "Failed").sum()))
+        ui_layout.stat_cards([
+            ("⏳ Pending", int((qstatus == "Pending").sum()), "indigo"),
+            ("🔄 Running", int((qstatus == "Running").sum()), "teal"),
+            ("🟠 Retrying", int((qstatus == "Retrying").sum()), "amber"),
+            ("✅ Completed", int((qstatus == "Completed").sum()), "green"),
+            ("❌ Failed", int((qstatus == "Failed").sum()), "red"),
+        ])
 
         qf1, qf2 = st.columns([1, 2])
         queue_status_filter = qf1.multiselect(
@@ -3566,13 +3591,22 @@ elif page == "🗄️ Crawl Database":
                     '<p>Crawler workflow chalayein, phir "☁️ Backup &amp; Repo" page se database sync karein.</p></div>',
                     unsafe_allow_html=True)
     else:
-        _mc = st.columns(6)
-        _mc[0].metric("Crawl Runs", _counts["runs"])
-        _mc[1].metric("Backlinks (new / total)", f"{_counts['backlinks']['new']} / {_counts['backlinks']['total']}")
-        _mc[2].metric("Domains (new / total)", f"{_counts['domains']['new']} / {_counts['domains']['total']}")
-        _mc[3].metric("Sites scanned (new / total)", f"{_counts['site_scans']['new']} / {_counts['site_scans']['total']}")
-        _mc[4].metric("Emails (new / total)", f"{_counts['emails']['new']} / {_counts['emails']['total']}")
-        _mc[5].metric("Articles (new / total)", f"{_counts['articles']['new']} / {_counts['articles']['total']}")
+        ui_layout.stat_cards([
+            ("Crawl Runs", _counts["runs"], "indigo"),
+            ("Backlinks (new / total)", f"{_counts['backlinks']['new']} / {_counts['backlinks']['total']}", "teal"),
+            ("Domains (new / total)", f"{_counts['domains']['new']} / {_counts['domains']['total']}", "green"),
+            ("Sites scanned (new / total)", f"{_counts['site_scans']['new']} / {_counts['site_scans']['total']}", "indigo"),
+            ("Emails (new / total)", f"{_counts['emails']['new']} / {_counts['emails']['total']}", "amber"),
+            ("Articles (new / total)", f"{_counts['articles']['new']} / {_counts['articles']['total']}", "red"),
+        ])
+        try:
+            _db_rep = storage_report(threshold_mb=float(load_repo_config().get("storage_threshold_mb", 80)))
+            st.progress(
+                min(1.0, _db_rep["percent_used"] / 100.0) if _db_rep["threshold_mb"] else 0.0,
+                text=f"Storage: {_db_rep['size_mb']} MB / {_db_rep['threshold_mb']} MB",
+            )
+        except Exception:
+            pass
         _lr = _counts.get("last_run") or {}
         if _lr:
             st.caption(f"Last run #{_lr.get('id')} • {_lr.get('status')} • started {_lr.get('started_at')} UTC • "
