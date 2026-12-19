@@ -1,0 +1,205 @@
+name: Auto SEO Crawler
+
+# Ye workflow crawler_core.py ko UI ke bina chalata hai, naya data SQLite database mein save karta hai
+# (purane/naye records alag status + timestamp ke sath) aur database ko `crawler-data` branch par rakhta hai.
+#
+# Google Drive par yahan se KUCH upload nahi hota. Drive backup sirf Streamlit app ke
+# "☁️ Backup & Repo" page se manually hota hai.
+#
+# --- Optional repository settings (Settings > Secrets and variables > Actions) ---
+#   Variable  DATA_REPO               : "owner/repo" jahan database rakha hai (khali = isi repo ka `crawler-data` branch)
+#   Variable  NEXT_DATA_REPO          : size threshold cross hone par is repo par automatically switch hoga
+#   Variable  STORAGE_THRESHOLD_MB    : default 80 (GitHub 100 MB se bari file reject karta hai)
+#   Secret    DATA_REPO_TOKEN         : doosri repo mein push/clone ke liye PAT (Contents: read+write).
+#                                       Agar chahein ke DATA_REPO variable khud update ho to "Variables: write" bhi dein.
+
+on:
+  schedule:
+    - cron: "0 2,14 * * *"          # roz 2 dafa (02:00 aur 14:00 UTC) — apni zaroorat ke mutabiq badlein
+  workflow_dispatch:                 # manual "Run workflow" button
+    inputs:
+      target_repo:
+        description: "Optional: is run ka data is owner/repo mein save karo (manual repo switch)"
+        required: false
+        default: ""
+      max_runtime_minutes:
+        description: "Crawler ka max runtime (minutes)"
+        required: false
+        default: "300"
+      config_path:
+        description: "Crawl config JSON ka path"
+        required: false
+        default: "crawl_config.json"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: seo-auto-crawler
+  cancel-in-progress: false
+
+env:
+  DB_PATH: data/crawler.sqlite3
+  DATA_BRANCH: crawler-data
+  CRAWLER_DB_PATH: data/crawler.sqlite3
+  STORAGE_THRESHOLD_MB: ${{ vars.STORAGE_THRESHOLD_MB || '80' }}
+  HARD_LIMIT_MB: "95"
+  CONFIG_PATH: ${{ inputs.config_path || 'crawl_config.json' }}
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-crawler.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-crawler.txt
+
+      - name: Install Playwright (only if config enables JS fallback)
+        run: |
+          if [ -f "$CONFIG_PATH" ] && python -c "import json,sys; sys.exit(0 if json.load(open('$CONFIG_PATH')).get('use_browser') else 1)"; then
+            pip install playwright
+            playwright install --with-deps chromium
+          else
+            echo "JS fallback disabled — Playwright skipped."
+          fi
+
+      - name: Resolve data repository
+        id: repo
+        env:
+          INPUT_TARGET: ${{ inputs.target_repo }}
+          VAR_DATA_REPO: ${{ vars.DATA_REPO }}
+        run: |
+          RESTORE_REPO="${VAR_DATA_REPO:-$GITHUB_REPOSITORY}"
+          WRITE_REPO="${INPUT_TARGET:-$RESTORE_REPO}"
+          echo "restore=$RESTORE_REPO" >> "$GITHUB_OUTPUT"
+          echo "write=$WRITE_REPO" >> "$GITHUB_OUTPUT"
+          echo "Restore previous data from: $RESTORE_REPO ($DATA_BRANCH)"
+          echo "Planned data repo for this run: $WRITE_REPO"
+
+      - name: Restore previous database
+        env:
+          RESTORE_REPO: ${{ steps.repo.outputs.restore }}
+          GITHUB_TOKEN_DEFAULT: ${{ secrets.GITHUB_TOKEN }}
+          DATA_REPO_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          mkdir -p data
+          if [ "$RESTORE_REPO" = "$GITHUB_REPOSITORY" ]; then TOKEN="$GITHUB_TOKEN_DEFAULT"; else TOKEN="${DATA_REPO_TOKEN:-$GITHUB_TOKEN_DEFAULT}"; fi
+          echo "::add-mask::$TOKEN"
+          URL="https://x-access-token:${TOKEN}@github.com/${RESTORE_REPO}.git"
+          if git ls-remote --exit-code --heads "$URL" "$DATA_BRANCH" >/dev/null 2>&1; then
+            rm -rf /tmp/restore
+            git clone --quiet --depth 1 --branch "$DATA_BRANCH" "$URL" /tmp/restore
+            if [ -f "/tmp/restore/$DB_PATH" ]; then
+              cp "/tmp/restore/$DB_PATH" "$DB_PATH"
+              echo "Previous database restored ($(du -h "$DB_PATH" | cut -f1))."
+            else
+              echo "Data branch exists but has no database yet — starting fresh."
+            fi
+          else
+            echo "No previous data branch found — starting fresh."
+          fi
+
+      - name: Run crawler
+        id: crawl
+        env:
+          TRIGGER: ${{ github.event_name }}
+          MAX_RUNTIME: ${{ inputs.max_runtime_minutes || '300' }}
+          CRAWLER_PROXY_URL: ${{ secrets.CRAWLER_PROXY_URL }}
+        run: |
+          python crawler_core.py --config "$CONFIG_PATH" --db "$DB_PATH" \
+            --trigger "$TRIGGER" --max-runtime "$MAX_RUNTIME" --threshold-mb "$STORAGE_THRESHOLD_MB"
+
+      - name: Check data size & decide repository
+        id: size
+        if: always() && hashFiles('data/crawler.sqlite3') != ''
+        env:
+          WRITE_REPO: ${{ steps.repo.outputs.write }}
+          RESTORE_REPO: ${{ steps.repo.outputs.restore }}
+          INPUT_TARGET: ${{ inputs.target_repo }}
+          NEXT_DATA_REPO: ${{ vars.NEXT_DATA_REPO }}
+        run: |
+          python crawler_core.py --storage-report --db "$DB_PATH" --threshold-mb "$STORAGE_THRESHOLD_MB" | tee /tmp/size.json
+          SIZE_MB=$(python -c "import json;print(json.load(open('/tmp/size.json'))['size_mb'])")
+          OVER=$(python -c "import json;print(str(json.load(open('/tmp/size.json'))['over_threshold']).lower())")
+          FINAL="$WRITE_REPO"
+          SWITCHED=false
+          if [ -n "$INPUT_TARGET" ] && [ "$INPUT_TARGET" != "$RESTORE_REPO" ]; then
+            SWITCHED=true
+            echo "::notice::Manual switch: data is being saved to $FINAL"
+          elif [ "$OVER" = "true" ]; then
+            if [ -n "$NEXT_DATA_REPO" ] && [ "$NEXT_DATA_REPO" != "$WRITE_REPO" ]; then
+              FINAL="$NEXT_DATA_REPO"; SWITCHED=true
+              echo "::warning::Database is ${SIZE_MB} MB (threshold ${STORAGE_THRESHOLD_MB} MB) — switching data repo to $FINAL"
+            else
+              echo "::warning::Database is ${SIZE_MB} MB (threshold ${STORAGE_THRESHOLD_MB} MB). Set repo variable NEXT_DATA_REPO (or run manually with target_repo) to move to another repository."
+            fi
+          fi
+          HARD_BLOCK=false
+          if python -c "import sys; sys.exit(0 if float('$SIZE_MB') >= float('$HARD_LIMIT_MB') else 1)" && [ "$SWITCHED" = "false" ]; then
+            HARD_BLOCK=true
+            echo "::error::Database ($SIZE_MB MB) is near GitHub's 100 MB file limit and no alternate repo is configured. Push skipped; database kept as a workflow artifact."
+          fi
+          echo "final_repo=$FINAL" >> "$GITHUB_OUTPUT"
+          echo "switched=$SWITCHED" >> "$GITHUB_OUTPUT"
+          echo "hard_block=$HARD_BLOCK" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Data storage"
+            echo "- Database size: **${SIZE_MB} MB** (threshold ${STORAGE_THRESHOLD_MB} MB)"
+            echo "- Data repo for this run: \`$FINAL\` (branch \`$DATA_BRANCH\`)"
+            [ "$SWITCHED" = "true" ] && echo "- 🔀 Repository switched this run"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save database to data branch
+        id: persist
+        if: always() && steps.size.outputs.hard_block != 'true' && hashFiles('data/crawler.sqlite3') != ''
+        env:
+          FINAL_REPO: ${{ steps.size.outputs.final_repo }}
+          GITHUB_TOKEN_DEFAULT: ${{ secrets.GITHUB_TOKEN }}
+          DATA_REPO_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          RUN_NO: ${{ github.run_number }}
+        run: |
+          if [ "$FINAL_REPO" = "$GITHUB_REPOSITORY" ]; then TOKEN="$GITHUB_TOKEN_DEFAULT"; else TOKEN="${DATA_REPO_TOKEN:-}"; fi
+          if [ -z "$TOKEN" ]; then echo "::error::DATA_REPO_TOKEN secret is required to push to $FINAL_REPO"; exit 1; fi
+          echo "::add-mask::$TOKEN"
+          # Orphan commit + force push: repo mein sirf latest database rehta hai (history size nahi badhti).
+          rm -rf /tmp/publish && mkdir -p /tmp/publish/data
+          cp "$DB_PATH" /tmp/publish/data/crawler.sqlite3
+          cd /tmp/publish
+          git init -q -b "$DATA_BRANCH"
+          git add data
+          git -c user.name="seo-crawler-bot" -c user.email="seo-crawler-bot@users.noreply.github.com" \
+              commit -q -m "Crawler data — run #$RUN_NO ($(date -u +'%Y-%m-%d %H:%M UTC'))"
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${FINAL_REPO}.git"
+          git push --force origin "$DATA_BRANCH"
+          echo "Database pushed to ${FINAL_REPO}@${DATA_BRANCH}"
+
+      - name: Update DATA_REPO variable after a switch (best effort)
+        if: steps.persist.outcome == 'success' && steps.size.outputs.switched == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          FINAL_REPO: ${{ steps.size.outputs.final_repo }}
+        run: |
+          if [ -n "$GH_TOKEN" ] && gh variable set DATA_REPO --body "$FINAL_REPO" --repo "$GITHUB_REPOSITORY"; then
+            echo "Repo variable DATA_REPO is now $FINAL_REPO"
+          else
+            echo "::warning::Please set repo variable DATA_REPO to '$FINAL_REPO' manually so the next runs use the new repository (and set the same repo in the app's Backup & Repo page)."
+          fi
+
+      - name: Keep database as artifact if it could not be pushed
+        if: always() && steps.persist.outcome != 'success' && hashFiles('data/crawler.sqlite3') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: crawler-db-run-${{ github.run_number }}
+          path: data/crawler.sqlite3
+          retention-days: 14
