@@ -99,7 +99,6 @@ jobs:
           fi
 
       - name: Process SQLite crawl queue
-        continue-on-error: true
         env:
           TRIGGER: ${{ github.event_name }}
           CRAWLER_PROXY_URL: ${{ secrets.CRAWLER_PROXY_URL }}
