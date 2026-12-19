@@ -96,7 +96,7 @@ def save_domain_blacklist(domains) -> None:
 # =========================================================
 # 2. CONSTANTS & REGEX RULES
 # =========================================================
-DEFAULT_DELAY = 0.5
+DEFAULT_DELAY = 0.15
 DEFAULT_TIMEOUT = 20
 DEFAULT_EMAIL_MAX_PAGES = 25
 
@@ -2308,18 +2308,20 @@ V22_TIMEOUT = (8, 22)
 V22_PAGE_WORKERS = 5
 V22_MAX_SITEMAP_URLS = 120
 V22_CORE_KINDS = [
-    "Contact Us", "Terms of Service", "Privacy Policy", "About",
+    "Contact Us", "Terms of Service", "Privacy Policy", "About", "FAQ",
     "Advertise / Partner",
 ]
 V22_KIND_PRIORITY = {
     "Contact Us": 0, "Terms of Service": 1, "Privacy Policy": 2,
-    "About": 3, "Advertise / Partner": 4, "Our Team": 5, "Careers": 6,
-    "Advertiser Information": 7, "Business Inquiries": 8, "Editorial": 9,
+    "About": 3, "FAQ": 4, "Advertise / Partner": 5, "Our Team": 6,
+    "Careers": 7, "Advertiser Information": 8, "Business Inquiries": 9,
+    "Editorial": 10,
 }
 V22_KIND_PATTERNS = [
     ("Contact Us", r"contact|get-in-touch|get in touch|reach-us|reach us"),
     ("Terms of Service", r"terms|conditions|\btos\b|legal|impressum|imprint|disclaimer"),
     ("Privacy Policy", r"privacy|gdpr"),
+    ("FAQ", r"\bfaq\b|frequently-asked-questions|frequently asked questions"),
     ("Advertiser Information", r"advertiser information|advertising information|media kit|media-kit"),
     ("Business Inquiries", r"business inquiries|business enquiry|business inquiry|business contact|partnership inquiry"),
     ("Advertise / Partner", r"advertis|write-for-us|write for us|guest post|guest-post|partner|contribute|sponsor"),
@@ -2332,6 +2334,7 @@ V22_FALLBACK_PATHS = {
     "Terms of Service": ["/terms-and-conditions", "/terms-of-service", "/terms", "/legal"],
     "Privacy Policy": ["/privacy-policy", "/privacy", "/privacy-notice"],
     "About": ["/about-us", "/about", "/aboutus"],
+    "FAQ": ["/faq", "/faqs", "/frequently-asked-questions"],
     "Advertise / Partner": ["/advertise", "/advertise-with-us", "/write-for-us", "/partners"],
 }
 V22_SKIP_WORDS = (
@@ -2358,7 +2361,7 @@ def _v22_new_session(proxy_url=""):
     })
     if proxy_url:
         sess.proxies.update({"http": proxy_url, "https": proxy_url})
-    # Retry policy is controlled explicitly in _v22_fetch: at most one retry.
+    # Site-level retry policy runs in scan_email_site_with_retry.
     adapter = HTTPAdapter(max_retries=0, pool_connections=8, pool_maxsize=8)
     sess.mount("http://", adapter)
     sess.mount("https://", adapter)
@@ -2392,36 +2395,41 @@ def _v22_browser_soup(url, proxy_url="", timeout_ms=25000):
     except Exception:
         return None
 
+def _looks_javascript_rendered(soup):
+    if soup is None:
+        return False
+    text_length = len(soup.get_text(" ", strip=True))
+    has_app_mount = bool(soup.select_one("#root, #app, #__next, [data-reactroot], [ng-app]"))
+    return text_length < 160 and (has_app_mount or len(soup.find_all("script")) >= 5)
+
+
 def _v22_fetch(url, delay=0, proxy_url="", use_browser=False):
-    """One isolated HTTP session per request; maximum one explicit retry."""
+    """Fetch one page without retrying server denials or bypassing challenges."""
     last_error = "Unknown error"
-    for attempt in range(2):
-        if delay and delay > 0:
-            time.sleep(float(delay))
-        try:
-            with _v22_new_session(proxy_url) as sess:
-                response = sess.get(url, timeout=V22_TIMEOUT, allow_redirects=True)
-                code = response.status_code
-                if code >= 400:
-                    # Keep rate-limit and server responses in the failed-page log;
-                    # do not rotate/retry automatically (one manual retry is safer).
-                    last_error = f"HTTP {code}"
-                    break
-                content_type = response.headers.get("Content-Type", "").lower()
-                if content_type and not any(x in content_type for x in ("html", "xml", "text")):
-                    return None, response.url, "Unsupported content type"
-                html = response.text
-                final_url = response.url
-                if _looks_like_challenge(html):
-                    last_error = "Bot/Cloudflare challenge"
-                    break
-                return BeautifulSoup(response.content, "html.parser"), final_url, None
-        except requests.RequestException as exc:
-            last_error = str(exc)[:180]
-            if attempt == 0:
-                continue
-            break
-    if use_browser:
+    if delay and delay > 0:
+        time.sleep(float(delay))
+    try:
+        with _v22_new_session(proxy_url) as sess:
+            response = sess.get(url, timeout=V22_TIMEOUT, allow_redirects=True)
+            code = response.status_code
+            if code >= 400:
+                return None, response.url, f"HTTP {code}"
+            content_type = response.headers.get("Content-Type", "").lower()
+            if content_type and not any(x in content_type for x in ("html", "xml", "text")):
+                return None, response.url, "Unsupported content type"
+            html = response.text
+            final_url = response.url
+            if _looks_like_challenge(html):
+                return None, final_url, "Bot/Cloudflare challenge"
+            soup = BeautifulSoup(response.content, "html.parser")
+            if use_browser and _looks_javascript_rendered(soup):
+                browser_soup = _v22_browser_soup(final_url, proxy_url=proxy_url)
+                if browser_soup is not None:
+                    return browser_soup, final_url, None
+            return soup, final_url, None
+    except requests.RequestException as exc:
+        last_error = str(exc)[:180]
+    if use_browser and not re.search(r"\bHTTP\s+(?:401|403|404|410|429)\b|challenge", last_error, re.I):
         browser_soup = _v22_browser_soup(url, proxy_url=proxy_url)
         if browser_soup is not None:
             return browser_soup, url, None
@@ -2470,7 +2478,7 @@ def _v22_sitemap_candidates(root, delay, proxy_url, use_browser):
 
 def v22_scan_site(website, delay=1.0, use_browser=False, max_pages=25,
                   use_contact_pages=True, proxy_url="", progress_cb=None,
-                  cancel_event=None):
+                  cancel_event=None, priority_pages=None):
     scan = {
         "emails": {}, "pages": [], "page_log": [], "errors": [], "title": "",
         "is_live": False, "socials": set(), "phones": set(),
@@ -2558,7 +2566,25 @@ def v22_scan_site(website, delay=1.0, use_browser=False, max_pages=25,
                 discovered[candidate] = kind
                 break
 
-    ordered = sorted(discovered.items(), key=lambda item: (V22_KIND_PRIORITY.get(item[1], 99), item[0]))
+    priority_kind_names = {
+        "contact": "Contact Us",
+        "about": "About",
+        "faq": "FAQ",
+    }
+    preferred_kinds = [
+        priority_kind_names.get(str(name).strip().lower())
+        for name in (priority_pages or [])
+    ]
+    preferred_kinds = [kind for kind in preferred_kinds if kind]
+    priority_order = {kind: index for index, kind in enumerate(preferred_kinds)}
+    ordered = sorted(
+        discovered.items(),
+        key=lambda item: (
+            0 if item[1] in priority_order else 1,
+            priority_order.get(item[1], V22_KIND_PRIORITY.get(item[1], 99)),
+            item[0],
+        ),
+    )
     ordered = ordered[:max(0, int(max_pages) - len(visited))]
     say("queue", {"pending": len(ordered), "completed": 1, "current_url": final_url or norm})
 
@@ -2601,11 +2627,14 @@ def v22_scan_site(website, delay=1.0, use_browser=False, max_pages=25,
 # V22 keeps the public scanner name used by the existing UI and other tools.
 def v21_scan_site(website, delay=1.0, use_browser=False, max_pages=25,
                   use_contact_pages=True, proxy_url="", progress_cb=None,
-                  cancel_event=None):
-    return v22_scan_site(
+                  cancel_event=None, priority_pages=None, keep_tlds=None,
+                  skip_patterns=None):
+    return scan_email_site_with_retry(
         website, delay=delay, use_browser=use_browser, max_pages=max_pages,
         use_contact_pages=use_contact_pages, proxy_url=proxy_url,
         progress_cb=progress_cb, cancel_event=cancel_event,
+        priority_pages=priority_pages, keep_tlds=keep_tlds,
+        skip_patterns=skip_patterns,
     )
 
 
@@ -3186,6 +3215,10 @@ def init_crawler_db(db_path=None):
                 extract_emails TEXT NOT NULL DEFAULT 'Auto',
                 page_from INTEGER DEFAULT 1,
                 page_to INTEGER DEFAULT 3,
+                max_pages INTEGER DEFAULT 25,
+                priority_pages TEXT DEFAULT '["Home","About","Contact","FAQ"]',
+                request_delay REAL DEFAULT NULL,
+                use_browser INTEGER DEFAULT NULL,
                 articles_found INTEGER DEFAULT 0,
                 backlinks_found INTEGER DEFAULT 0,
                 unique_domains INTEGER DEFAULT 0,
@@ -3208,6 +3241,14 @@ def init_crawler_db(db_path=None):
             c.execute("ALTER TABLE crawl_queue ADD COLUMN emails_filtered INTEGER DEFAULT 0")
         if "batch_id" not in queue_columns:
             c.execute("ALTER TABLE crawl_queue ADD COLUMN batch_id TEXT DEFAULT ''")
+        if "max_pages" not in queue_columns:
+            c.execute("ALTER TABLE crawl_queue ADD COLUMN max_pages INTEGER DEFAULT 25")
+        if "priority_pages" not in queue_columns:
+            c.execute("ALTER TABLE crawl_queue ADD COLUMN priority_pages TEXT DEFAULT '[\"Home\",\"About\",\"Contact\",\"FAQ\"]'")
+        if "request_delay" not in queue_columns:
+            c.execute("ALTER TABLE crawl_queue ADD COLUMN request_delay REAL DEFAULT NULL")
+        if "use_browser" not in queue_columns:
+            c.execute("ALTER TABLE crawl_queue ADD COLUMN use_browser INTEGER DEFAULT NULL")
         run_columns = {row["name"] for row in c.execute("PRAGMA table_info(crawl_runs)").fetchall()}
         if "unique_domains" not in run_columns:
             c.execute("ALTER TABLE crawl_runs ADD COLUMN unique_domains INTEGER DEFAULT 0")
@@ -3219,7 +3260,11 @@ def init_crawler_db(db_path=None):
             c.execute(f"CREATE VIEW IF NOT EXISTS {table}_old AS SELECT * FROM {table} WHERE status = 'old'")
 
 
-def enqueue_urls(urls, job_type="category", extract_emails="Auto", page_from=1, page_to=3, db_path=None):
+def enqueue_urls(
+    urls, job_type="category", extract_emails="Auto", page_from=1, page_to=3,
+    max_pages=DEFAULT_EMAIL_MAX_PAGES, priority_pages=None, request_delay=None,
+    use_browser=None, db_path=None,
+):
     """URLs ko existing SQLite database ki persistent queue mein Pending status se add karta hai."""
     init_crawler_db(db_path)
     raw_urls = urls.splitlines() if isinstance(urls, str) else list(urls or [])
@@ -3230,7 +3275,8 @@ def enqueue_urls(urls, job_type="category", extract_emails="Auto", page_from=1, 
             normalized.append(url)
             seen.add(url)
     if job_type not in (
-        "category", "site_emails", "backlinks_only", "emails_only", "email_filter", "combined",
+        "category", "site_emails", "backlinks_only", "emails_only", "email_filter",
+        "combined", "unique_domains",
     ):
         raise ValueError("Unsupported crawl queue job_type")
     email_mode = str(extract_emails or "Auto").strip().title()
@@ -3238,14 +3284,25 @@ def enqueue_urls(urls, job_type="category", extract_emails="Auto", page_from=1, 
         email_mode = "Auto"
     p_from = max(1, int(page_from or 1))
     p_to = max(p_from, int(page_to or p_from))
+    site_max_pages = max(1, min(500, int(max_pages or DEFAULT_EMAIL_MAX_PAGES)))
+    allowed_priorities = {"Home", "About", "Contact", "FAQ"}
+    selected_priorities = [
+        item for item in (priority_pages or ["Home", "About", "Contact", "FAQ"])
+        if item in allowed_priorities
+    ]
+    priorities_json = json.dumps(list(dict.fromkeys(selected_priorities)))
+    queue_delay = None if request_delay is None else max(0.0, min(30.0, float(request_delay)))
+    queue_browser = None if use_browser is None else int(bool(use_browser))
     now, ids = utc_now(), []
     with db_session(db_path) as conn:
         for url in normalized:
             cur = conn.execute(
                 """INSERT INTO crawl_queue
-                   (url,status,job_type,extract_emails,page_from,page_to,added_at)
-                   VALUES(?,?,?,?,?,?,?)""",
-                (url, "Pending", job_type, email_mode, p_from, p_to, now),
+                   (url,status,job_type,extract_emails,page_from,page_to,max_pages,priority_pages,
+                    request_delay,use_browser,added_at)
+                   VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (url, "Pending", job_type, email_mode, p_from, p_to,
+                 site_max_pages, priorities_json, queue_delay, queue_browser, now),
             )
             ids.append(int(cur.lastrowid))
     return ids
@@ -3364,7 +3421,7 @@ def process_pending_queue(db_path=None, trigger="queue", log=None, config=None):
     set_db_path(db_path)
     init_crawler_db(db_path)
     queue_config = merge_crawl_config(config)
-    queue_use_browser = bool(queue_config.get("queue_use_browser", queue_config["use_browser"]))
+    configured_browser = bool(queue_config.get("queue_use_browser", queue_config["use_browser"]))
     with db_session(db_path) as conn:
         pending = [dict(row) for row in conn.execute(
             "SELECT * FROM crawl_queue WHERE status='Pending' ORDER BY id ASC"
@@ -3374,8 +3431,27 @@ def process_pending_queue(db_path=None, trigger="queue", log=None, config=None):
         qid = item["id"]
         update_queue_item(qid, status="Running", error_note="", db_path=db_path)
         log(f"[Queue #{qid}] Running {item['job_type']}: {item['url']}")
+
+        def item_log(message):
+            log(message)
+            if "[Emails]" in str(message) and "retrying this site" in str(message):
+                update_queue_item(
+                    qid, status="Retrying", error_note=str(message), db_path=db_path,
+                )
+
         try:
             job_type = item["job_type"]
+            queue_use_browser = (
+                configured_browser if item.get("use_browser") is None
+                else bool(item["use_browser"])
+            )
+            queue_delay = (
+                float(queue_config["delay"]) if item.get("request_delay") is None
+                else float(item["request_delay"])
+            )
+            priority_pages = json.loads(
+                item.get("priority_pages") or '["Home","About","Contact","FAQ"]'
+            )
             if job_type in ("category", "backlinks_only", "combined"):
                 cfg = merge_crawl_config({
                     "category_jobs": [{
@@ -3387,14 +3463,18 @@ def process_pending_queue(db_path=None, trigger="queue", log=None, config=None):
                     # The manual Backlink Finder scans every selected article on every run.
                     "rescan_known_articles": True,
                     "use_browser": queue_use_browser,
+                    "delay": queue_delay,
+                    "email_delay": queue_delay,
                     "extract_emails": (
                         job_type == "combined"
                         or (job_type == "category" and str(item.get("extract_emails", "Auto")).lower() == "auto")
                     ),
+                    "email_max_pages": int(item.get("max_pages") or DEFAULT_EMAIL_MAX_PAGES),
+                    "email_priority_pages": priority_pages,
                 })
                 stats = run_crawl(
                     cfg, trigger=f"{trigger}:{job_type}", db_path=db_path,
-                    log=log, batch_id=str(item.get("batch_id") or ""),
+                    log=item_log, batch_id=str(item.get("batch_id") or ""),
                 )
                 if job_type == "combined" and stats.get("run_id"):
                     with db_session(db_path) as conn:
@@ -3404,7 +3484,7 @@ def process_pending_queue(db_path=None, trigger="queue", log=None, config=None):
                                 (stats["run_id"],),
                             ).fetchall()
                         ]
-                    filtered = filter_emails_for_urls(roots, db_path=db_path, log=log)
+                    filtered = filter_emails_for_urls(roots, db_path=db_path, log=item_log)
                     stats.update(filtered)
             elif job_type in ("site_emails", "emails_only"):
                 # site_emails job ka maqsad hi email extraction hai, is liye scan enabled rahega.
@@ -3413,12 +3493,30 @@ def process_pending_queue(db_path=None, trigger="queue", log=None, config=None):
                     "extra_site_urls": [item["url"]],
                     "extract_emails": True,
                     "max_sites_per_run": 1,
+                    "use_browser": queue_use_browser,
+                    "delay": queue_delay,
+                    "email_delay": queue_delay,
+                    "email_max_pages": int(item.get("max_pages") or DEFAULT_EMAIL_MAX_PAGES),
+                    "email_priority_pages": priority_pages,
                 })
                 stats = run_crawl(
                     cfg, trigger=f"{trigger}:{job_type}", db_path=db_path,
-                    log=log, batch_id=str(item.get("batch_id") or ""),
+                    log=item_log, batch_id=str(item.get("batch_id") or ""),
                 )
-                stats.update(filter_emails_for_urls([item["url"]], db_path=db_path, log=log))
+                stats.update(filter_emails_for_urls([item["url"]], db_path=db_path, log=item_log))
+            elif job_type == "unique_domains":
+                cfg = merge_crawl_config({
+                    "category_jobs": [],
+                    "extra_site_urls": [item["url"]],
+                    "extract_emails": False,
+                    "max_sites_per_run": 1,
+                    "use_browser": queue_use_browser,
+                    "delay": queue_delay,
+                })
+                stats = run_crawl(
+                    cfg, trigger=f"{trigger}:{job_type}", db_path=db_path,
+                    log=item_log, batch_id=str(item.get("batch_id") or ""),
+                )
             elif job_type == "email_filter":
                 stats = filter_emails_for_urls([item["url"]], db_path=db_path, log=log)
             else:
@@ -3791,8 +3889,11 @@ DEFAULT_CRAWL_CONFIG = {
     "backlink_workers": 6,
     "rescan_known_articles": False,   # False = jo articles pehle crawl ho chuke unhein skip karo
     "extract_emails": True,
-    "email_delay": 1.0,
+    "email_delay": DEFAULT_DELAY,
     "email_max_pages": DEFAULT_EMAIL_MAX_PAGES,
+    "email_priority_pages": ["Home", "About", "Contact", "FAQ"],
+    "email_keep_tlds": [".com", ".org", ".net", ".edu"],
+    "email_skip_patterns": ["no-reply", "abuse", "privacy", "spamtrap"],
     "email_workers": 3,
     "email_deep_scan": True,
     "rescan_sites_after_days": 30,    # 0 = har run mein dobara scan
@@ -3848,14 +3949,35 @@ def _email_scan_error_is_retryable(scan) -> bool:
     errors = scan.get("errors", []) if isinstance(scan, dict) else []
     if not errors:
         return False
-    permanent_or_blocked = re.compile(r"\bHTTP\s+(?:401|403|404|410|429)\b|challenge|forbidden|rate.?limit", re.I)
-    transient = re.compile(
-        r"\bHTTP\s+5\d\d\b|timed?\s*out|timeout|connection|temporar|name resolution|dns",
+    retryable = re.compile(
+        r"\bHTTP\s+(?:403|429|5\d\d)\b|challenge|forbidden|rate.?limit|"
+        r"timed?\s*out|timeout|connection|temporar|name resolution|dns",
         re.I,
     )
-    if any(permanent_or_blocked.search(str(error)) for error in errors):
-        return False
-    return any(transient.search(str(error)) for error in errors)
+    return any(retryable.search(str(error)) for error in errors)
+
+
+def _filter_email_scan_results(scan, keep_tlds=None, skip_patterns=None):
+    emails = scan.get("emails", {})
+    allowed_tlds = {
+        str(value).strip().lower().lstrip(".")
+        for value in (keep_tlds or [])
+        if str(value).strip()
+    }
+    excluded_patterns = [
+        str(value).strip().lower()
+        for value in (skip_patterns or [])
+        if str(value).strip()
+    ]
+    scan["emails"] = {
+        email: metadata
+        for email, metadata in emails.items()
+        if (
+            (not allowed_tlds or email.rsplit(".", 1)[-1].lower() in allowed_tlds)
+            and not any(pattern in email.lower() for pattern in excluded_patterns)
+        )
+    }
+    return scan
 
 
 def scan_email_site_with_retry(
@@ -3866,22 +3988,33 @@ def scan_email_site_with_retry(
     use_contact_pages=True,
     proxy_url="",
     log=None,
+    progress_cb=None,
+    cancel_event=None,
+    priority_pages=None,
+    keep_tlds=None,
+    skip_patterns=None,
 ):
-    """Retry one site once after a 5–10s pause only for transient scan failures."""
+    """Retry one blocked or transiently failed site once after a 5–10s pause."""
     log = log or (lambda message: None)
-    scan = v21_scan_site(
-        website, delay=delay, use_browser=use_browser, max_pages=max_pages,
-        use_contact_pages=use_contact_pages, proxy_url=proxy_url,
+    scan_args = {
+        "delay": delay,
+        "use_browser": use_browser,
+        "max_pages": max_pages,
+        "use_contact_pages": use_contact_pages,
+        "proxy_url": proxy_url,
+        "progress_cb": progress_cb,
+        "cancel_event": cancel_event,
+        "priority_pages": priority_pages,
+    }
+    scan = v22_scan_site(
+        website, **scan_args,
     )
-    if not _email_scan_error_is_retryable(scan):
-        return scan
-    wait_seconds = random.uniform(5, 10)
-    log(f"[Emails] transient failure for {website}; retrying this site in {wait_seconds:.1f}s")
-    time.sleep(wait_seconds)
-    return v21_scan_site(
-        website, delay=delay, use_browser=use_browser, max_pages=max_pages,
-        use_contact_pages=use_contact_pages, proxy_url=proxy_url,
-    )
+    if _email_scan_error_is_retryable(scan):
+        wait_seconds = random.uniform(5, 10)
+        log(f"[Emails] blocked/transient failure for {website}; retrying this site in {wait_seconds:.1f}s")
+        time.sleep(wait_seconds)
+        scan = v22_scan_site(website, **scan_args)
+    return _filter_email_scan_results(scan, keep_tlds, skip_patterns)
 
 
 def run_crawl(config=None, trigger="manual", db_path=None, log=None, batch_id="") -> dict:
@@ -4007,7 +4140,7 @@ def run_crawl(config=None, trigger="manual", db_path=None, log=None, batch_id=""
             skip = recently_scanned_domains(cfg["rescan_sites_after_days"])
             sites = [rep for rd, rep in site_targets if rd not in skip][: int(cfg["max_sites_per_run"])]
             log(f"[Emails] scanning {len(sites)} site(s) ({len(site_targets) - len(sites)} skipped: recent/limit)")
-            email_delay = max(float(cfg["email_delay"]), 1.0)
+            email_delay = max(float(cfg["email_delay"]), 0.15)
             n_workers = 1 if use_browser else max(1, int(cfg["email_workers"]))
 
             def _job(site):
@@ -4016,6 +4149,9 @@ def run_crawl(config=None, trigger="manual", db_path=None, log=None, batch_id=""
                     max_pages=int(cfg["email_max_pages"]),
                     use_contact_pages=bool(cfg["email_deep_scan"]),
                     proxy_url=proxy_url, log=log,
+                    priority_pages=cfg["email_priority_pages"],
+                    keep_tlds=cfg["email_keep_tlds"],
+                    skip_patterns=cfg["email_skip_patterns"],
                 )
                 return site, scan, v21_build_record(site, scan, backlink_map.get(site))
 

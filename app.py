@@ -158,6 +158,11 @@ def apply_theme(theme_mode: str):
         sec_btn_text = "#1e293b"
         sec_btn_border = "#cbd5e1"
         placeholder_col = "#64748b"
+        nav_idle_bg = "rgba(248, 250, 252, 0.92)"
+        nav_idle_border = "#e2e8f0"
+        main_btn_bg = "linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)"
+        main_btn_text = "#1e293b"
+        main_btn_border = "#cbd5e1"
     else:
         bg_main = "radial-gradient(circle at 18% 12%, #0e2242 0%, #07101f 48%, #050b14 100%)"
         bg_sidebar = "linear-gradient(180deg, #091324 0%, #060d19 100%)"
@@ -173,6 +178,11 @@ def apply_theme(theme_mode: str):
         sec_btn_text = "#f1f5f9"
         sec_btn_border = "rgba(56, 189, 248, 0.38)"
         placeholder_col = "#94a3b8"
+        nav_idle_bg = "rgba(30, 58, 138, 0.18)"
+        nav_idle_border = "rgba(59, 130, 246, 0.20)"
+        main_btn_bg = "linear-gradient(135deg, #334b70 0%, #263d60 100%)"
+        main_btn_text = "#eaf2ff"
+        main_btn_border = "#58769f"
 
     download_css = (
         _download_btn_css(1, "#059669", "#10b981", "#047857", "#059669", "110, 231, 183", "16, 185, 129")
@@ -273,9 +283,9 @@ def apply_theme(theme_mode: str):
             box-shadow: 0 7px 26px rgba(56, 189, 248, 0.58) !important; transform: translateY(-1px);
         }}
         [data-testid="stMain"] div.stButton > button, .main div.stButton > button {{
-            background: linear-gradient(135deg, #334b70 0%, #263d60 100%) !important;
-            border: 1px solid #58769f !important; border-radius: 9px !important;
-            color: #eaf2ff !important; -webkit-text-fill-color: #eaf2ff !important;
+            background: {main_btn_bg} !important;
+            border: 1px solid {main_btn_border} !important; border-radius: 9px !important;
+            color: {main_btn_text} !important; -webkit-text-fill-color: {main_btn_text} !important;
             font-weight: 600 !important; box-shadow: 0 3px 12px rgba(37, 99, 235, 0.20) !important;
             transition: all 0.16s ease;
         }}
@@ -328,8 +338,8 @@ def apply_theme(theme_mode: str):
             border: 1px solid transparent !important; transition: all 0.15s ease;
         }}
         [data-testid="stSidebar"] div.stButton > button[kind="secondary"] {{
-            background: rgba(30, 58, 138, 0.18) !important; color: {text_secondary} !important;
-            -webkit-text-fill-color: {text_secondary} !important; border-color: rgba(59, 130, 246, 0.20) !important;
+            background: {nav_idle_bg} !important; color: {text_secondary} !important;
+            -webkit-text-fill-color: {text_secondary} !important; border-color: {nav_idle_border} !important;
         }}
         [data-testid="stSidebar"] div.stButton > button[kind="secondary"]:hover {{
             background: linear-gradient(90deg, rgba(37, 99, 235, 0.25), rgba(6, 182, 212, 0.18)) !important;
@@ -392,20 +402,64 @@ def apply_pro_theme_extras(is_light: bool):
 
 def render_hero(version: str, plan_name: str):
     apply_pro_theme_extras(st.session_state.get("theme_mode") == "Light")
-    st.markdown(
-        f"""
-        <div class="hero-card">
-            <div class="eyebrow">SEO SMART CRAWLER • V{version}</div>
-            <div class="hero-title">Agency SEO, Backlink, Toxicity &amp; Outreach Suite</div>
-            <div class="hero-sub">Backlinks dhoondo, DA/PA &amp; Spam Score audit karo, competitors ka gap check karo aur deep email extraction karo.</div>
-            <div class="hero-chips">
-                <span class="hero-chip">∞ Unlimited</span><span class="hero-chip">🛡️ DA / PA &amp; Spam Audit</span>
-                <span class="hero-chip">🐢 Slow &amp; Deep Email Scan</span><span class="hero-chip">📧 Same Domain • Gmail • Other Domain</span>
+    current_theme = st.session_state.get("theme_mode", "Light")
+    github_ready = bool(_secret("GITHUB_TOKEN"))
+    try:
+        import importlib.util
+        playwright_installed = importlib.util.find_spec("playwright") is not None
+    except (ImportError, ValueError):
+        playwright_installed = False
+    if st.session_state.get("crawler_use_browser") and playwright_installed:
+        playwright_label, playwright_class = "Playwright Engine: ON", "status-active"
+    elif playwright_installed:
+        playwright_label, playwright_class = "Playwright Engine: Ready", "status-ready"
+    else:
+        playwright_label, playwright_class = "Playwright Engine: OFF", "status-idle"
+
+    active_page = str(st.session_state.get("active_page", ""))
+    page_label = active_page.split(" ", 1)[-1] if active_page else "Dashboard"
+    title_col, theme_col, status_col = st.columns([1.55, 0.75, 2.0])
+    with title_col:
+        st.markdown(
+            f"""
+            <div class="app-topbar-title">
+                <strong>SEO Smart Crawler</strong>
+                <span>› {page_label}</span>
+                <small>V{version} · {plan_name}</small>
             </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+            """,
+            unsafe_allow_html=True,
+        )
+    with theme_col:
+        dark_mode = st.toggle(
+            "🌙 Dark Mode",
+            value=current_theme == "Dark",
+            key="header_dark_mode",
+        )
+        st.session_state.theme_mode = "Dark" if dark_mode else "Light"
+    with status_col:
+        st.markdown(
+            f"""
+            <style>
+            .app-topbar-title {{ display:flex; align-items:center; gap:9px; min-height:42px; white-space:nowrap; }}
+            .app-topbar-title strong {{ font-size:17px; color:inherit; }}
+            .app-topbar-title span {{ font-size:14px; font-weight:600; }}
+            .app-topbar-title small {{ font-size:11px; opacity:.65; }}
+            .app-topbar-status {{ display:flex; justify-content:flex-end; gap:8px; align-items:center; min-height:42px; }}
+            .status-pill {{ border-radius:999px; padding:5px 10px; font-size:11px; font-weight:600; white-space:nowrap; }}
+            .status-active {{ color:#047857; background:#ecfdf5; border:1px solid #a7f3d0; }}
+            .status-ready {{ color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; }}
+            .status-idle {{ color:#475569; background:#f1f5f9; border:1px solid #cbd5e1; }}
+            </style>
+            <div class="app-topbar-status">
+                <span class="status-pill {'status-active' if github_ready else 'status-idle'}">
+                    GitHub Token: {'Active (Stored)' if github_ready else 'Not configured'}
+                </span>
+                <span class="status-pill {playwright_class}">{playwright_label}</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
 def render_export_buttons(
     df: pd.DataFrame,
@@ -508,7 +562,7 @@ def email_report_panel(df: pd.DataFrame, key_prefix: str, default_filename="seo_
 # =========================================================
 STATE_DEFAULTS = {
     "active_page": "🔗 Backlink Finder",
-    "theme_mode": "Dark",
+    "theme_mode": "Light",
     "plan_tier": "Unlimited",
     "smtp_cfg": load_smtp_config(),
     "backlink_df": None,
@@ -897,21 +951,18 @@ with st.sidebar:
         ("🔗 Backlink Finder", "🔗  Backlink Finder"),
         ("🌐 Unique Domain Finder", "🌐  Unique Domain Finder"),
         ("🧹 Domain Filter", "🧹  Domain Filter"),
-        ("🔑 Keyword Research", "🔑  Keyword Research"),
-        ("⚔️ Competitor Analysis", "⚔️  Competitor Analysis"),
-        ("🛡️ Toxic Backlink Audit", "🛡️  Toxic Backlink Audit"),
-        ("🧠 Content Gap Analysis", "🧠  Content Gap Analysis"),
-        ("📈 SERP History Tracker", "📈  SERP History Tracker"),
-        ("🎯 Keyword Difficulty", "🎯  Keyword Difficulty"),
         ("📧 Email Extraction", "📧  Email Extraction"),
         ("🧰 Email Filters", "🧰  Email Filters"),
-        ("📊 Reports Center", "📊  Reports Center"),
+        ("📊 Reports Center", "📊  Report Center"),
         ("🕒 Scan History", "🕒  Scan History"),
         ("🗄️ Crawl Database", "🗄️  Crawl Database"),
         ("📋 Crawl Queue", "📋  Crawl Queue"),
         ("☁️ Backup & Repo", "☁️  Backup & Repo"),
         ("⚙️ Settings", "⚙️  Settings"),
     ]
+    valid_pages = {page_key for page_key, _button_label in nav_items}
+    if st.session_state.active_page not in valid_pages:
+        st.session_state.active_page = "🔗 Backlink Finder"
     for page_key, btn_label in nav_items:
         is_active = st.session_state.active_page == page_key
         if st.button(
@@ -921,18 +972,16 @@ with st.sidebar:
             st.session_state.active_page = page_key
             st.rerun()
     st.divider()
-    st.markdown('<div class="sidebar-section-label">Appearance</div>', unsafe_allow_html=True)
-    ap_col1, ap_col2 = st.columns(2)
-    with ap_col1:
-        theme_choice = st.radio("Theme", ["Dark", "Light"], index=0 if st.session_state.theme_mode == "Dark" else 1)
-        st.session_state.theme_mode = theme_choice
-    with ap_col2:
-        st.markdown('<div class="plan-pill">∞ Unlimited Scans</div>', unsafe_allow_html=True)
     st.session_state.plan_tier = "Unlimited"
     st.divider()
     st.markdown('<div class="sidebar-section-label">Crawler Settings</div>', unsafe_allow_html=True)
-    delay = st.slider("Request delay (seconds)", min_value=0.1, max_value=5.0, value=DEFAULT_DELAY, step=0.1)
-    use_browser = st.toggle("JavaScript fallback (Playwright)", value=False)
+    delay = st.slider(
+        "Request delay (seconds)", min_value=0.05, max_value=5.0,
+        value=DEFAULT_DELAY, step=0.05, key="crawler_request_delay",
+    )
+    use_browser = st.toggle(
+        "JavaScript fallback (Playwright)", value=False, key="crawler_use_browser",
+    )
     st.toggle(
         "Allow heavy live scraping inside this app", value=False, key="allow_live_scrape",
         help="OFF (recommended): bhaari scraping GitHub Actions karta hai, app sirf database dikhata hai.",
@@ -940,6 +989,8 @@ with st.sidebar:
     st.divider()
     st.caption("Respect website terms, robots rules, and request limits.")
 
+if "header_dark_mode" in st.session_state:
+    st.session_state.theme_mode = "Dark" if st.session_state.header_dark_mode else "Light"
 apply_theme(st.session_state.theme_mode)
 render_hero(VERSION, st.session_state.plan_tier)
 plan_limits = TIER_LIMITS[st.session_state.plan_tier]
@@ -1159,18 +1210,23 @@ if page == "🔗 Backlink Finder":
                 email_report_panel(filtered_df, "backlink_report", default_filename="extracted_backlinks.xlsx")
 
                 nav_c1, nav_c2 = st.columns(2)
-                if nav_c1.button("➡️ Send Extracted URLs to Unique Domain Finder", use_container_width=True):
+                if nav_c1.button("➡️ Send to Unique Domain Finder", use_container_width=True):
                     st.session_state.active_page = "🌐 Unique Domain Finder"
                     st.rerun()
-                if nav_c2.button("🛡️ Audit These Backlinks in Toxic & DA/PA Checker", use_container_width=True):
-                    st.session_state.active_page = "🛡️ Toxic Backlink Audit"
-                    st.rerun()
+                if nav_c2.button("📋 Copy All Backlink URLs", use_container_width=True):
+                    import streamlit.components.v1 as components
+                    copy_text = "\n".join(filtered_df["Backlink URL"].dropna().astype(str))
+                    components.html(
+                        f"<script>navigator.clipboard.writeText({json.dumps(copy_text)});</script>",
+                        height=1,
+                    )
+                    st.success(f"Copied {len(filtered_df)} backlink URLs.")
 
             with st.container(border=True):
                 st.markdown("### 🛡️ Live Backlink Verification (Live / Broken / Redirect)")
                 st.caption("Unique backlink URLs ki HTTP availability verify karein.")
                 verify_workers = st.slider("Verification workers", 1, 16, VERIFY_WORKERS_DEFAULT, key="v9_verify_workers")
-                if st.button("🛡️ Verify Live Backlinks", type="primary", use_container_width=True, key="v9_verify_btn"):
+                if st.button("🛡️ Live Verify Backlinks (Broken / Redirect Check)", type="primary", use_container_width=True, key="v9_verify_btn"):
                     verify_source = backlink_df[base_cols].copy()
                     if verify_source.empty:
                         st.warning("Verify karne ke liye backlinks available nahi hain.")
@@ -1187,6 +1243,18 @@ if page == "🔗 Backlink Finder":
                 if st.session_state.backlink_verification_df is not None:
                     verified_view = st.session_state.backlink_verification_df.copy()
                     counts = verified_view["Backlink Status"].value_counts()
+                    verified_view["Status Pill"] = verified_view.apply(
+                        lambda row: (
+                            f"🟢 {row['HTTP Status Code']} OK"
+                            if row["Backlink Status"] == "Live"
+                            else f"🟠 {row['HTTP Status Code']} Redirect"
+                            if row["Backlink Status"] == "Redirect"
+                            else f"🔴 {row['HTTP Status Code']} Broken"
+                            if row["Backlink Status"] == "Broken"
+                            else f"⚪ {row['Backlink Status']}"
+                        ),
+                        axis=1,
+                    )
                     v1, v2, v3, v4 = st.columns(4)
                     v1.metric("Live", int(counts.get("Live", 0)))
                     v2.metric("Broken", int(counts.get("Broken", 0)))
@@ -1295,6 +1363,20 @@ elif page == "🌐 Unique Domain Finder":
                     ]
                 st.dataframe(active_view_df, use_container_width=True, hide_index=True)
                 render_export_buttons(active_view_df, "unique_backlink_domains", "Unique Backlink Domains", key_prefix="ud_unique")
+                if st.button(
+                    "📋 Copy All Unique Domains",
+                    key="ud_copy_all",
+                    disabled=active_view_df.empty,
+                ):
+                    import streamlit.components.v1 as components
+                    domain_text = "\n".join(
+                        active_view_df["Root Domain"].dropna().astype(str)
+                    )
+                    components.html(
+                        f"<script>navigator.clipboard.writeText({json.dumps(domain_text)});</script>",
+                        height=1,
+                    )
+                    st.success(f"Copied {len(active_view_df)} unique domains.")
                 email_report_panel(active_view_df, "unique_domain_email", default_filename="unique_backlink_domains.xlsx")
             else:
                 active_view_df = all_df.copy()
@@ -1306,6 +1388,49 @@ elif page == "🌐 Unique Domain Finder":
                 st.dataframe(active_view_df, use_container_width=True, hide_index=True)
                 render_export_buttons(active_view_df, "all_grouped_backlink_urls", "All Grouped Backlink URLs", key_prefix="ud_all")
                 email_report_panel(active_view_df, "all_grouped_domain_email", default_filename="all_grouped_backlink_urls.xlsx")
+
+            if output_mode.startswith("Unique Domains Only") and not active_view_df.empty:
+                action_domain = st.selectbox(
+                    "Domain actions",
+                    active_view_df["Root Domain"].tolist(),
+                    key="ud_action_domain",
+                )
+                action_row = unique_df[unique_df["Root Domain"] == action_domain].iloc[0]
+                action_col1, action_col2, action_col3 = st.columns(3)
+                if action_col1.button("View URLs", key="ud_view_urls"):
+                    st.code(str(action_row["All Matched URLs"]).replace(" | ", "\n"))
+                if action_col2.button("Copy Domain", key="ud_copy_domain"):
+                    import streamlit.components.v1 as components
+                    components.html(
+                        f"<script>navigator.clipboard.writeText({json.dumps(action_domain)});</script>",
+                        height=1,
+                    )
+                    st.success(f"Copied {action_domain}.")
+                if action_col3.button("Delete Domain", key="ud_delete_domain"):
+                    removed_urls = int(action_row["Matched URLs Count"])
+                    st.session_state.unique_domain_df = unique_df[
+                        unique_df["Root Domain"] != action_domain
+                    ].reset_index(drop=True)
+                    st.session_state.all_grouped_domain_df = all_df[
+                        all_df["Root Domain"] != action_domain
+                    ].reset_index(drop=True)
+                    st.session_state.duplicate_domain_df = dup_df[
+                        dup_df["Root Domain"] != action_domain
+                    ].reset_index(drop=True)
+                    summary["unique_domains"] = len(st.session_state.unique_domain_df)
+                    summary["duplicate_domain_urls"] = len(st.session_state.duplicate_domain_df)
+                    summary["total_urls"] = max(0, summary["total_urls"] - removed_urls)
+                    st.session_state.domain_summary = summary
+                    st.rerun()
+
+            if "Representative URL" in active_view_df.columns and st.button(
+                "📨 Send to Email Extraction", type="primary", key="ud_send_email",
+            ):
+                st.session_state["email_preselected_urls"] = active_view_df[
+                    "Representative URL"
+                ].dropna().astype(str).tolist()
+                st.session_state.active_page = "📧 Email Extraction"
+                st.rerun()
 
 # =========================================================
 # 19A-2. PAGE: DOMAIN FILTER (Include / Exclude • TLD • Junk)
@@ -1618,10 +1743,12 @@ elif page == "📧 Email Extraction":
         tab1, tab2, tab3 = st.tabs(["🔗 From Backlinks (Session)", "📂 Upload URL File", "✍️ Manual URL Input"])
         urls, backlink_map = [], {}
         with tab1:
+            has_imports = False
             if st.session_state.backlink_df is not None and not st.session_state.backlink_df.empty:
                 bl = st.session_state.backlink_df
                 st.caption(f"Backlink Finder se {bl['Root Domain'].nunique()} unique domains mile.")
                 if st.checkbox("Use Backlink Finder results", value=True, key="em_use_bl"):
+                    has_imports = True
                     for rd, grp in bl.groupby("Root Domain"):
                         site = grp["Backlink URL"].iloc[0]
                         urls.append(site)
@@ -1630,19 +1757,21 @@ elif page == "📧 Email Extraction":
                             "Backlink Count": len(grp),
                             "Source Article URL": " | ".join(grp["Source Article URL"].unique()[:5]),
                         }
-            elif st.session_state.unique_domain_df is not None and not st.session_state.unique_domain_df.empty:
+            if st.session_state.unique_domain_df is not None and not st.session_state.unique_domain_df.empty:
                 src_df = st.session_state.unique_domain_df
                 st.caption(f"Unique Domain Finder se {len(src_df)} domains mile.")
-                if st.checkbox("Use Unique Domains list", value=True, key="em_use_ud"):
+                if st.checkbox("Also import Unique Domain Finder results", value=False, key="em_use_ud"):
+                    has_imports = True
                     for _, r in src_df.iterrows():
                         site = r["Representative URL"]
-                        urls.append(site)
+                        if site not in urls:
+                            urls.append(site)
                         backlink_map[site] = {
                             "Backlink URL(s)": r.get("All Matched URLs", site),
                             "Backlink Count": r.get("Matched URLs Count", 1),
                             "Source Article URL": "",
                         }
-            else:
+            if not has_imports:
                 st.info("Pehle Backlink Finder ya Unique Domain Finder chalayein, ya file/manual input use karein.")
         with tab2:
             uploaded_file = st.file_uploader("Upload CSV or TXT file", type=["csv", "txt"], key="email_upload")
@@ -1656,20 +1785,51 @@ elif page == "📧 Email Extraction":
                 urls = parse_raw_url_list(manual_urls.splitlines())
                 backlink_map = {}
 
+        preselected_urls = st.session_state.get("email_preselected_urls")
+        if preselected_urls:
+            urls = parse_raw_url_list(preselected_urls)
+            backlink_map = {}
+            st.info(f"{len(urls)} domains imported from Unique Domain Finder.")
+
         o1, o2, o3 = st.columns(3)
         with o1:
             scan_contacts = st.checkbox("Deep scan (Contact / Terms / Privacy / About / Advertise)", value=True)
         with o2:
             max_pages_site = st.number_input("Max pages per website", 5, 80, DEFAULT_EMAIL_MAX_PAGES)
         with o3:
-            workers = st.number_input("Sites ek saath (slow & safe = 2 se 3)", 1, 10, 3, disabled=use_browser)
+            workers = st.number_input("Parallel workers", 1, 10, 3, disabled=use_browser)
         dedupe_root = st.checkbox("Ek root domain ko sirf ek dafa scan karo", value=True)
+        priority_pages = st.multiselect(
+            "Priority pages",
+            ["Home", "About", "Contact", "FAQ"],
+            default=["Home", "About", "Contact", "FAQ"],
+            key="email_priority_pages",
+        )
         pre_domain_cfg = render_domain_filter_panel(
             "em_pre",
             title="🌐 Domain Filter — scan se pehle (junk / unwanted sites skip karo)",
             help_text="Yahan ki settings scan shuru hone se pehle URL list par lagti hain, is se time bachta hai. "
                       "Priority: My blacklist → Exclude list → Junk domains → TLD rule → Include list.",
         )
+        filter_col1, filter_col2 = st.columns(2)
+        with filter_col1:
+            keep_tlds = st.multiselect(
+                "Keep email domains",
+                [".com", ".org", ".net", ".edu"],
+                default=[".com", ".org", ".net", ".edu"],
+                key="email_keep_tlds",
+            )
+        with filter_col2:
+            skip_patterns_text = st.text_input(
+                "Skip email patterns (comma-separated)",
+                value="no-reply, abuse, privacy, spamtrap",
+                key="email_skip_patterns",
+            )
+        skip_patterns = [
+            pattern.strip().lower()
+            for pattern in re.split(r"[,;\n]+", skip_patterns_text)
+            if pattern.strip()
+        ]
 
         # Optional proxy is applied only while Email Extraction is running.
         proxy_input = st.text_input(
@@ -1681,7 +1841,7 @@ elif page == "📧 Email Extraction":
             help="HTTP/HTTPS proxy URL. Leave blank to scan without a proxy.",
         ).strip()
 
-        email_delay = max(float(delay), 1.0)
+        email_delay = max(float(delay), 0.15)
         st.caption(
             f"⏱️ Har request ke beech {email_delay:.1f} second ka delay hai (sidebar se badhayein to aur slow hoga). "
             "Ek site mein 10 se 40 second lag sakte hain."
@@ -1741,6 +1901,8 @@ elif page == "📧 Email Extraction":
                         site, delay=email_delay, use_browser=use_browser,
                         max_pages=int(max_pages_site), use_contact_pages=scan_contacts,
                         proxy_url=proxy_url, progress_cb=_progress,
+                        priority_pages=priority_pages, keep_tlds=keep_tlds,
+                        skip_patterns=skip_patterns,
                     )
                     rec = v21_build_record(site, scan, backlink_map.get(site))
                     with worker_lock:
@@ -1785,6 +1947,7 @@ elif page == "📧 Email Extraction":
                 }
                 result_df = result_df.sort_values("Quality", key=lambda s: s.map(quality_order)).reset_index(drop=True)
                 st.session_state.email_df = result_df
+                st.session_state.pop("email_preselected_urls", None)
                 total_emails_found = int(result_df["Email Count"].sum()) if not result_df.empty else 0
                 record_scan_history("Email Extraction", f"{len(records)} websites", total_emails_found, len(records))
                 st.success(f"Completed {len(records)} websites in {round(time.time() - t0, 1)}s — {total_emails_found} emails found.")
@@ -1798,6 +1961,25 @@ elif page == "📧 Email Extraction":
         c4.metric("Same Domain Emails", int(email_df["Same Domain Count"].sum()))
         c5.metric("Gmail / Free Mail", int(email_df["Free Mail Count"].sum()))
         c6.metric("Other Domain", int(email_df["Other Domain Count"].sum()))
+        all_email_addresses = sorted(set(
+            address.lower()
+            for address in re.findall(
+                r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}",
+                " ".join(email_df.astype(str).to_numpy().ravel()),
+                flags=re.IGNORECASE,
+            )
+        ))
+        if st.button(
+            f"📋 Copy All Emails ({len(all_email_addresses)})",
+            key="email_extraction_copy_all",
+            disabled=not all_email_addresses,
+        ):
+            import streamlit.components.v1 as components
+            components.html(
+                f"<script>navigator.clipboard.writeText({json.dumps(chr(10).join(all_email_addresses))});</script>",
+                height=1,
+            )
+            st.success(f"Copied {len(all_email_addresses)} unique email addresses.")
 
         with st.container(border=True):
             st.markdown("#### 🔍 Filter & Sort")
@@ -1929,17 +2111,17 @@ elif page == "🧰 Email Filters":
         unsafe_allow_html=True,
     )
 
-    # Blue Import control — existing import logic remains unchanged.
+    # Keep the existing import flow while matching the new light interface.
     st.markdown("""<style>
     div[data-testid="stExpander"] > details > summary {
-        background: linear-gradient(90deg,#075b96,#0879c9) !important;
+        background: linear-gradient(90deg,#059669,#10b981) !important;
         color: #fff !important;
         border-radius: 7px !important;
-        border: 1px solid rgba(90,180,255,.55) !important;
+        border: 1px solid rgba(16,185,129,.45) !important;
     }
     div[data-testid="stDownloadButton"] button, div[data-testid="stButton"] button[kind="primary"] {
-        background: linear-gradient(90deg,#075b96,#0879c9) !important;
-        border-color: #1587d8 !important;
+        background: linear-gradient(90deg,#059669,#10b981) !important;
+        border-color: #10b981 !important;
         color: #fff !important;
     }
     </style>""", unsafe_allow_html=True)
@@ -2123,6 +2305,17 @@ elif page == "🧰 Email Filters":
                 selection_state[key] = current
                 st.session_state["email_filter_site_selected"] = selection_state
 
+            def _toggle_site_row(rec, row_emails):
+                key = _site_key(rec)
+                available = [email_address for email_address, _category in row_emails]
+                current = _selected_for_site(rec)
+                if available and all(email_address in current for email_address in available):
+                    current = [email_address for email_address in current if email_address not in available]
+                else:
+                    current = list(dict.fromkeys(current + available))
+                selection_state[key] = current
+                st.session_state["email_filter_site_selected"] = selection_state
+
             # Sorting: selected category rows first; all other row information moves with the row.
             sort_options = ["Default Order", "Info", "Admin", "Sales", "Marketing", "Names", "Support", "Other", "Best Email"]
             sort_choice = st.selectbox(
@@ -2167,39 +2360,37 @@ elif page == "🧰 Email Filters":
                 visible_records.sort(key=_sort_key)
 
             total_selected = sum(len(_selected_for_site(rec)) for rec in site_records)
+            selected_rows = sum(bool(_selected_for_site(rec)) for rec in site_records)
             st.caption(
-                f"{len(visible_records)} websites • {total_selected} selected emails • "
+                f"{len(visible_records)} websites • {selected_rows} rows selected • "
+                f"{total_selected} selected emails • "
                 "Marketing included • each website stays as one complete row."
             )
 
             # -------------------------------------------------------------
             # MINI SPREADSHEET POPUP — TRUE GRID / DIRECT CELL SELECTION
             # -------------------------------------------------------------
-            # Use Streamlit's native dataframe grid here.  It gives us the
-            # Excel-like variable column widths + horizontal/vertical scroll,
-            # while on_select lets the user click the actual EMAIL CELL itself.
-            # The selected cell is then persisted in session state and painted
-            # blue on the next render.
+            # Native row selection keeps every website and its emails together.
             st.markdown(
                 """
                 <style>
                 /* Compact launch card */
                 .ef-open-card {
-                    border: 1px solid rgba(83,178,235,.34);
+                    border: 1px solid rgba(16,185,129,.34);
                     border-radius: 10px;
                     padding: 10px 12px;
-                    background: linear-gradient(135deg,rgba(7,35,60,.96),rgba(5,22,41,.96));
+                    background: linear-gradient(135deg,rgba(236,253,245,.98),rgba(248,250,252,.98));
                     margin-top: 6px;
                     margin-bottom: 6px;
                 }
                 div[data-testid="stDownloadButton"] button,
                 div[data-testid="stButton"] button[kind="primary"] {
-                    background: linear-gradient(90deg,#075b96,#0879c9) !important;
-                    border-color: #1587d8 !important;
+                    background: linear-gradient(90deg,#059669,#10b981) !important;
+                    border-color: #10b981 !important;
                     color: #fff !important;
                 }
                 div[data-testid="stExpander"] > details > summary {
-                    background: linear-gradient(90deg,#075b96,#0879c9) !important;
+                    background: linear-gradient(90deg,#059669,#10b981) !important;
                     color: #fff !important;
                     border-radius: 7px !important;
                 }
@@ -2266,7 +2457,7 @@ elif page == "🧰 Email Filters":
 
                 st.caption(
                     f"{len(visible_records)} websites • {total_selected} selected emails • "
-                    "Email ke exact cell par click karein. Green = selected • dobara click = unselect."
+                    "Kisi bhi row par click karein. Soft green = selected • dobara click = unselect."
                 )
 
                 if not max_email_slots:
@@ -2281,6 +2472,7 @@ elif page == "🧰 Email Filters":
                         selected_now = _selected_for_site(rec)
                         row_data = {
                             "#": row_idx + 1,
+                            "Selected": bool(selected_now),
                             "Website": rec["Website URL"],
                             "Best Email": rec["Best Email"] or "",
                             "Type": "",
@@ -2319,6 +2511,15 @@ elif page == "🧰 Email Filters":
                     def _style_selected_cells(styler):
                         for row_idx, row_emails in enumerate(row_email_lists):
                             selected_set = set(_selected_for_site(visible_records[row_idx]))
+                            if selected_set:
+                                styler.set_properties(
+                                    subset=pd.IndexSlice[[row_idx], :],
+                                    **{
+                                        "background-color": "#ecfdf5",
+                                        "color": "#065f46",
+                                        "border-left": "4px solid #10b981",
+                                    },
+                                )
                             for slot, (email_address, _cat) in enumerate(row_emails, start=1):
                                 col_name = f"Email {slot}"
                                 if email_address in selected_set and col_name in sheet_df.columns:
@@ -2326,8 +2527,8 @@ elif page == "🧰 Email Filters":
                                         styler.set_properties(
                                             subset=pd.IndexSlice[[row_idx], [col_name]],
                                             **{
-                                                "background-color": "#16a34a",
-                                                "color": "white",
+                                                "background-color": "#a7f3d0",
+                                                "color": "#064e3b",
                                                 "font-weight": "700",
                                             },
                                         )
@@ -2352,6 +2553,7 @@ elif page == "🧰 Email Filters":
                     # Variable-width, spreadsheet-like column configuration.
                     column_config = {
                         "#": st.column_config.NumberColumn("#", width="small", format="%d"),
+                        "Selected": st.column_config.CheckboxColumn("Selected", width="small"),
                         "Website": st.column_config.TextColumn("Website", width="large"),
                         "Best Email": st.column_config.TextColumn("Best Email", width="large"),
                         "Type": st.column_config.TextColumn("Type", width="small"),
@@ -2377,9 +2579,28 @@ elif page == "🧰 Email Filters":
                         use_container_width=True,
                         height=560,
                         on_select="rerun",
-                        selection_mode="single-cell",
+                        selection_mode="single-row",
                         key=grid_key,
                     )
+
+                    selection = getattr(event, "selection", None)
+                    if selection is None and isinstance(event, dict):
+                        selection = event.get("selection", event)
+                    rows = getattr(selection, "rows", None) if selection is not None else None
+                    if rows is None and isinstance(selection, dict):
+                        rows = selection.get("rows", [])
+                    if rows:
+                        try:
+                            selected_row = int(rows[0])
+                        except (TypeError, ValueError):
+                            selected_row = -1
+                        if 0 <= selected_row < len(visible_records):
+                            _toggle_site_row(
+                                visible_records[selected_row],
+                                row_email_lists[selected_row],
+                            )
+                            st.session_state["email_filter_grid_nonce"] = grid_nonce + 1
+                            st.rerun()
 
                     def _get_selected_cells(_event):
                         """Read dataframe selection across Streamlit API variants."""
@@ -2473,8 +2694,8 @@ elif page == "🧰 Email Filters":
                             st.rerun()
 
                 st.caption(
-                    "↔ Left/right scroll • ↕ Up/down scroll • har column ki width data ke mutabiq • "
-                    "email ke exact cell par click = select/unselect. Green = selected."
+                    "↔ Left/right scroll • ↕ Up/down scroll • kisi bhi row par click = select/unselect. "
+                    "Selected rows green highlight hoti hain."
                 )
 
             # Keep the spreadsheet dialog open across every selection rerun.
@@ -2486,22 +2707,6 @@ elif page == "🧰 Email Filters":
 
             if st.session_state.get("email_filter_spreadsheet_open", False):
                 _open_email_filter_spreadsheet()
-
-            # Browser clipboard helper for the row-level Copy button.
-            copy_payload = st.session_state.pop("email_filter_copy_payload", "")
-            if copy_payload:
-                import streamlit.components.v1 as components
-                safe_payload = json.dumps(copy_payload)
-                components.html(
-                    f"""
-                    <script>
-                    const text = {safe_payload};
-                    navigator.clipboard.writeText(text);
-                    </script>
-                    """,
-                    height=1,
-                )
-                st.success("Selected emails copied — only that row's selected emails were copied.")
 
             # Selected output: one row per website, with Selected Email 1/2/3... in adjacent columns.
             selected_export_rows = []
@@ -2547,7 +2752,7 @@ elif page == "🧰 Email Filters":
                 selected_only = list(dict.fromkeys(selected_only))
                 selected_text = "\n".join(selected_only)
 
-                exp1, exp2, exp3, exp4 = st.columns(4)
+                exp1, exp2, exp3, exp4, exp5 = st.columns(5)
                 with exp1:
                     st.download_button(
                         "📊 Download Selected Excel",
@@ -2579,10 +2784,19 @@ elif page == "🧰 Email Filters":
                         key="email_filter_selected_csv_v2",
                     )
                 with exp4:
+                    if st.button("📋 Copy Selected", use_container_width=True, key="email_filter_copy_selected"):
+                        import streamlit.components.v1 as components
+                        components.html(
+                            f"<script>navigator.clipboard.writeText({json.dumps(selected_text)});</script>",
+                            height=1,
+                        )
+                        st.success(f"Copied {len(selected_only)} selected email addresses.")
+                with exp5:
                     if st.button("🗑️ Clear All Selections", use_container_width=True, key="email_filter_clear_all_v2"):
                         st.session_state["email_filter_site_selected"] = {}
                         st.rerun()
 
+                st.caption(f"Footer summary: {selected_rows} rows selected · {total_selected} emails selected.")
                 st.caption("TXT download mein sirf selected email addresses hain — URL, Site Type, Best Email ya koi aur material شامل نہیں ہے۔")
             else:
                 st.info("Abhi koi email select nahi ki gayi. Upar kisi bhi category mein email par click karein.")
@@ -3033,20 +3247,30 @@ elif page == "📋 Crawl Queue":
                 height=170,
                 placeholder="https://example.com/category/technology/\nhttps://example.org/category/business/\nhttps://example.net",
             )
-            q1, q2, q3 = st.columns(3)
+            q1, q2, q3, q4 = st.columns(4)
             queue_job_type = q1.selectbox(
                 "Job Type",
-                ["backlinks_only", "emails_only", "email_filter", "combined"],
+                ["backlinks_only", "emails_only", "combined", "unique_domains"],
                 format_func=lambda value: {
-                    "backlinks_only": "Backlinks only (Category articles)",
-                    "emails_only": "Email extraction only",
-                    "email_filter": "Email filtering / verification",
-                    "combined": "Combined: backlinks → unique domains → emails → filtering",
+                    "backlinks_only": "Backlink Finder",
+                    "emails_only": "Email Extraction Only",
+                    "combined": "Combined: Backlinks + Emails",
+                    "unique_domains": "Unique Domains",
                 }[value],
                 key="crawl_queue_job_type",
             )
-            queue_page_from = q2.number_input("Category page from", min_value=1, max_value=10000, value=1, step=1)
-            queue_page_to = q3.number_input("Category page to", min_value=1, max_value=10000, value=3, step=1)
+            queue_page_from = q2.number_input("From Page", min_value=1, max_value=10000, value=1, step=1)
+            queue_page_to = q3.number_input("To Page", min_value=1, max_value=10000, value=3, step=1)
+            queue_max_pages = q4.number_input(
+                "Max Pages per Website", min_value=1, max_value=500,
+                value=DEFAULT_EMAIL_MAX_PAGES, step=1, key="crawl_queue_max_pages",
+            )
+            queue_priority_pages = st.multiselect(
+                "Priority Pages",
+                ["Home", "About", "Contact", "FAQ"],
+                default=["Home", "About", "Contact", "FAQ"],
+                key="crawl_queue_priority_pages",
+            )
             queue_submit = st.form_submit_button("➕ Add URLs", type="primary", use_container_width=True)
             if queue_submit:
                 if not queue_urls_text.strip():
@@ -3061,6 +3285,10 @@ elif page == "📋 Crawl Queue":
                             extract_emails="Manual",
                             page_from=int(queue_page_from),
                             page_to=int(queue_page_to),
+                            max_pages=int(queue_max_pages),
+                            priority_pages=queue_priority_pages,
+                            request_delay=float(delay),
+                            use_browser=use_browser,
                         )
                         if added_ids:
                             st.session_state["crawl_queue_unsynced"] = True
@@ -3099,12 +3327,22 @@ elif page == "📋 Crawl Queue":
                         pass
                     if remote_synced:
                         for item in st.session_state.get("crawl_queue_unsynced_items", []):
+                            _priority_pages = item.get("priority_pages") or '["Home","About","Contact","FAQ"]'
+                            if isinstance(_priority_pages, str):
+                                try:
+                                    _priority_pages = json.loads(_priority_pages)
+                                except ValueError:
+                                    _priority_pages = ["Home", "About", "Contact", "FAQ"]
                             enqueue_urls(
                                 [item["url"]],
                                 job_type=item["job_type"],
                                 extract_emails=item["extract_emails"],
                                 page_from=int(item.get("page_from") or 1),
                                 page_to=int(item.get("page_to") or 3),
+                                max_pages=int(item.get("max_pages") or DEFAULT_EMAIL_MAX_PAGES),
+                                priority_pages=_priority_pages,
+                                request_delay=item.get("request_delay"),
+                                use_browser=item.get("use_browser"),
                             )
                     batch_id = datetime.utcnow().strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:8]
                     queued_count = assign_pending_queue_batch(batch_id)
@@ -3160,17 +3398,18 @@ elif page == "📋 Crawl Queue":
         st.markdown("### 📊 Live queue status")
         if _selected_batch == "Latest workflow" and _batch_ids:
             st.caption(f"Showing only workflow batch `{_batch_ids[0]}`. Select All workflows to see history.")
-        qm1, qm2, qm3, qm4 = st.columns(4)
+        qm1, qm2, qm3, qm4, qm5 = st.columns(5)
         qstatus = _visible_queue["status"].astype(str)
         qm1.metric("⏳ Pending", int((qstatus == "Pending").sum()))
         qm2.metric("🔄 Running", int((qstatus == "Running").sum()))
-        qm3.metric("✅ Completed", int((qstatus == "Completed").sum()))
-        qm4.metric("❌ Failed", int((qstatus == "Failed").sum()))
+        qm3.metric("🟠 Retrying", int((qstatus == "Retrying").sum()))
+        qm4.metric("✅ Completed", int((qstatus == "Completed").sum()))
+        qm5.metric("❌ Failed", int((qstatus == "Failed").sum()))
 
         qf1, qf2 = st.columns([1, 2])
         queue_status_filter = qf1.multiselect(
-            "Filter status", ["Pending", "Running", "Completed", "Failed"],
-            default=["Pending", "Running", "Completed", "Failed"], key="queue_status_filter",
+            "Filter status", ["Pending", "Running", "Retrying", "Completed", "Failed"],
+            default=["Pending", "Running", "Retrying", "Completed", "Failed"], key="queue_status_filter",
         )
         queue_search = qf2.text_input("Search URL / error", key="queue_search").strip().lower()
         filtered_queue = _visible_queue[_visible_queue["status"].isin(queue_status_filter)].copy()
@@ -3178,6 +3417,10 @@ elif page == "📋 Crawl Queue":
             filtered_queue = filtered_queue[
                 filtered_queue.astype(str).apply(lambda row: queue_search in " ".join(row).lower(), axis=1)
             ]
+        filtered_queue["Status Display"] = filtered_queue["status"].map(
+            {"Running": "🔄 Crawling", "Retrying": "🟠 Retrying", "Completed": "✅ Completed",
+             "Failed": "❌ Failed", "Pending": "⏳ Pending"}
+        ).fillna(filtered_queue["status"])
         if st.button("🔄 Refresh queue status", use_container_width=True, key="queue_refresh"):
             if not queue_token:
                 st.error("GitHub token required hai, taake latest database status sync kiya ja sake.")
@@ -3198,7 +3441,55 @@ elif page == "📋 Crawl Queue":
             filtered_queue, "crawl_queue", "Crawl Queue",
             key_prefix="crawl_queue_export", show_copy_box=False,
         )
-        st.caption("Status `Pending`, `Running`, `Completed`, ya `Failed` aur backlinks/domains/emails counts SQLite mein persist hote hain. Refresh queue status GitHub par saved database se update karta hai.")
+        st.caption("Status `Pending`, `Running`, `Retrying`, `Completed`, ya `Failed` aur backlinks/domains/emails counts SQLite mein persist hote hain. Refresh queue status GitHub par saved database se update karta hai.")
+
+        if not filtered_queue.empty:
+            st.markdown("### 🔎 Interactive Results Inspector")
+            inspect_url = st.selectbox(
+                "Choose a queued website",
+                filtered_queue["url"].astype(str).drop_duplicates().tolist(),
+                key="crawl_queue_inspect_url",
+            )
+            inspect_domain = get_root_domain(inspect_url)
+            inspect_emails, inspect_backlinks, inspect_pages = st.tabs(
+                ["Extracted Emails", "Found Backlinks", "Crawled Pages & HTML Logs"]
+            )
+            with inspect_emails:
+                inspect_email_df = load_emails_df(None)
+                if not inspect_email_df.empty and "Root Domain" in inspect_email_df.columns:
+                    inspect_email_df = inspect_email_df[
+                        inspect_email_df["Root Domain"] == inspect_domain
+                    ]
+                st.dataframe(inspect_email_df, use_container_width=True, hide_index=True)
+                if not inspect_email_df.empty:
+                    st.download_button(
+                        "Download CSV", inspect_email_df.to_csv(index=False).encode("utf-8-sig"),
+                        "queue_emails.csv", "text/csv", key="queue_inspector_emails_csv",
+                    )
+            with inspect_backlinks:
+                inspect_backlink_df = load_backlinks_df(None)
+                if not inspect_backlink_df.empty and "Root Domain" in inspect_backlink_df.columns:
+                    inspect_backlink_df = inspect_backlink_df[
+                        inspect_backlink_df["Root Domain"] == inspect_domain
+                    ]
+                st.dataframe(inspect_backlink_df, use_container_width=True, hide_index=True)
+                if not inspect_backlink_df.empty:
+                    st.download_button(
+                        "Download CSV", inspect_backlink_df.to_csv(index=False).encode("utf-8-sig"),
+                        "queue_backlinks.csv", "text/csv", key="queue_inspector_backlinks_csv",
+                    )
+            with inspect_pages:
+                inspect_page_df = load_site_records_df(None)
+                if not inspect_page_df.empty and "Root Domain" in inspect_page_df.columns:
+                    inspect_page_df = inspect_page_df[
+                        inspect_page_df["Root Domain"] == inspect_domain
+                    ]
+                st.dataframe(inspect_page_df, use_container_width=True, hide_index=True)
+                if not inspect_page_df.empty:
+                    st.download_button(
+                        "Download CSV", inspect_page_df.to_csv(index=False).encode("utf-8-sig"),
+                        "queue_page_logs.csv", "text/csv", key="queue_inspector_pages_csv",
+                    )
 
         with st.expander("🧹 Clear old queue status", expanded=False):
             st.caption(
@@ -3261,6 +3552,16 @@ elif page == "🗄️ Crawl Database":
     _counts = db_counts()
     _has_data = bool(_counts["runs"]) or any(_counts[t]["total"] for t in CRAWL_TABLES)
     if not _has_data:
+        with st.container(border=True):
+            st.markdown("### 🤖 AI Database Agent — No External API Required")
+            st.caption("Local SQLite search is ready; sync or run a crawl to add searchable records.")
+            _empty_query = st.text_input(
+                "Ask about local crawl data",
+                placeholder="e.g. Show all emails from techcorp.com",
+                key="cdb_agent_query",
+            )
+            if st.button("Search DB", key="cdb_agent_search_empty", type="primary"):
+                st.info("The local crawl database does not contain records yet.")
         st.markdown('<div class="empty-state"><div style="font-size:42px">🛰️</div><h3>Database abhi khali hai</h3>'
                     '<p>Crawler workflow chalayein, phir "☁️ Backup &amp; Repo" page se database sync karein.</p></div>',
                     unsafe_allow_html=True)
@@ -3276,12 +3577,136 @@ elif page == "🗄️ Crawl Database":
         if _lr:
             st.caption(f"Last run #{_lr.get('id')} • {_lr.get('status')} • started {_lr.get('started_at')} UTC • "
                        f"trigger: {_lr.get('trigger_type')} • DB size at finish: {_lr.get('db_size_mb')} MB")
+        if st.button("📥 Export All DB (Excel)", key="cdb_export_all"):
+            try:
+                _db_buffer = io.BytesIO()
+                _db_tables = list(CRAWL_TABLES) + ["crawl_runs", "crawl_queue"]
+                with sqlite3.connect(HISTORY_DB) as _db_connection:
+                    with pd.ExcelWriter(_db_buffer) as _writer:
+                        for _table in _db_tables:
+                            _table_df = pd.read_sql_query(f"SELECT * FROM {_table}", _db_connection)
+                            _table_df.to_excel(_writer, sheet_name=_table[:31], index=False)
+                st.session_state["cdb_export_excel"] = _db_buffer.getvalue()
+            except Exception as exc:
+                st.error(f"Database export failed: {str(exc)[:300]}")
+        if st.session_state.get("cdb_export_excel"):
+            st.download_button(
+                "Download Database Workbook",
+                data=st.session_state["cdb_export_excel"],
+                file_name="seo_smart_crawler_database.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                key="cdb_export_all_download",
+            )
 
-        _status_label = st.radio(
-            "Record status", ["All", "🆕 New (latest run)", "📦 Old (earlier runs)"],
-            horizontal=True, key="cdb_status",
+        with st.container(border=True):
+            st.markdown("### 🤖 AI Database Agent — No External API Required")
+            st.caption("Natural-language shortcuts run against this app's local SQLite database only.")
+
+            def _set_database_query(value):
+                st.session_state["cdb_agent_query"] = value
+                st.session_state["cdb_agent_search_requested"] = True
+
+            chip_cols = st.columns(4)
+            quick_queries = [
+                ("Last Run Emails", "Last Run Emails"),
+                ("Errors / Retries", "Errors / Retries"),
+                ("Latest Email Collections", "Latest Email Collections"),
+                ("Top Backlinks", "Top Backlinks"),
+            ]
+            for chip_col, (label, query_value) in zip(chip_cols, quick_queries):
+                chip_col.button(
+                    label, key=f"cdb_agent_chip_{label}",
+                    on_click=_set_database_query, args=(query_value,),
+                    use_container_width=True,
+                )
+            agent_query_col, agent_search_col, agent_refresh_col = st.columns([5, 1, 1])
+            agent_query = agent_query_col.text_input(
+                "Ask about local crawl data",
+                placeholder="e.g. Show all emails from techcorp.com",
+                key="cdb_agent_query",
+            ).strip()
+            agent_search = agent_search_col.button(
+                "Search DB", type="primary", key="cdb_agent_search",
+                use_container_width=True,
+            ) or st.session_state.pop("cdb_agent_search_requested", False)
+            agent_refresh_col.button(
+                "Refresh", key="cdb_agent_refresh", use_container_width=True,
+            )
+            if agent_search and agent_query:
+                query_lower = agent_query.lower()
+                if "last run email" in query_lower:
+                    agent_df = load_emails_df(STATUS_NEW)
+                    agent_title = "Emails from the latest crawl run"
+                elif "latest email" in query_lower:
+                    agent_df = load_site_records_df(STATUS_NEW)
+                    agent_title = "Latest site and email collections"
+                elif "error" in query_lower or "retr" in query_lower:
+                    agent_df = load_queue_df()
+                    if not agent_df.empty:
+                        agent_df = agent_df[
+                            agent_df["status"].astype(str).str.lower().isin(["failed", "running"])
+                            | agent_df["error_note"].fillna("").astype(str).str.strip().ne("")
+                        ]
+                    agent_title = "Queue errors and retries"
+                elif "top backlink" in query_lower:
+                    raw_backlinks = load_backlinks_df(None)
+                    if raw_backlinks.empty:
+                        agent_df = raw_backlinks
+                    else:
+                        agent_df = (
+                            raw_backlinks.groupby("Root Domain", as_index=False)
+                            .agg(**{"Backlink Count": ("Backlink URL", "size")})
+                            .sort_values("Backlink Count", ascending=False)
+                            .head(25)
+                        )
+                    agent_title = "Top backlink domains"
+                elif "email" in query_lower:
+                    agent_df = load_emails_df(None)
+                    agent_title = "Email records matching your query"
+                elif "backlink" in query_lower:
+                    agent_df = load_backlinks_df(None)
+                    agent_title = "Backlink records matching your query"
+                else:
+                    agent_df = load_site_records_df(None)
+                    agent_title = "Local crawl records matching your query"
+
+                is_quick_query = any(
+                    shortcut in query_lower
+                    for shortcut in (
+                        "last run email", "latest email", "error", "retr", "top backlink",
+                    )
+                )
+                search_terms = [] if is_quick_query else [
+                    term for term in re.findall(r"[a-z0-9.-]+", query_lower)
+                    if term not in {"show", "all", "from", "the", "last", "run", "latest",
+                                    "emails", "email", "records", "find", "top", "backlinks"}
+                ]
+                if search_terms and not agent_df.empty:
+                    agent_df = agent_df[
+                        agent_df.astype(str).apply(
+                            lambda row: any(
+                                term in " ".join(row).lower() for term in search_terms
+                            ),
+                            axis=1,
+                        )
+                    ]
+                st.markdown(f"#### {agent_title}")
+                st.dataframe(agent_df, use_container_width=True, hide_index=True)
+
+        db_filter_cols = st.columns(3)
+        _status_label = db_filter_cols[0].selectbox(
+            "Record Status", ["All", "🆕 New (latest run)", "📦 Old (earlier runs)"],
+            key="cdb_status",
         )
         _status_val = {"All": None, "🆕 New (latest run)": STATUS_NEW, "📦 Old (earlier runs)": STATUS_OLD}[_status_label]
+        _date_range = db_filter_cols[1].selectbox(
+            "Date Range", ["All", "Last 7 days", "Last 30 days", "Last 90 days"],
+            key="cdb_date_range",
+        )
+        _job_filter = db_filter_cols[2].selectbox(
+            "Job Type", ["All Jobs", "Email Extraction", "Backlink Finder", "Combined"],
+            key="cdb_job_type",
+        )
 
         t_bl, t_source, t_dom, t_site, t_em, t_art, t_runs = st.tabs(
             ["🔗 Backlinks", "🎯 By Source URL", "🌐 Domains", "📧 Sites & Emails", "✉️ Email list", "📰 Articles", "🕒 Run history"]
@@ -3460,6 +3885,21 @@ elif page == "🗄️ Crawl Database":
 
         with t_runs:
             _runs = load_runs_df()
+            if not _runs.empty:
+                if _date_range != "All":
+                    _days = int(_date_range.split()[1])
+                    _started = pd.to_datetime(_runs["Started (UTC)"], errors="coerce", utc=True)
+                    _cutoff = pd.Timestamp.now(tz="UTC") - pd.Timedelta(days=_days)
+                    _runs = _runs[_started >= _cutoff]
+                if _job_filter != "All Jobs":
+                    _needle = {
+                        "Email Extraction": "email",
+                        "Backlink Finder": "backlink",
+                        "Combined": "combined",
+                    }[_job_filter]
+                    _runs = _runs[
+                        _runs["Trigger"].fillna("").astype(str).str.lower().str.contains(_needle)
+                    ]
             st.dataframe(_runs, use_container_width=True, hide_index=True)
             render_export_buttons(_runs, "crawl_db_runs", "Crawl Runs", key_prefix="cdb_run_exp", show_copy_box=False)
 
