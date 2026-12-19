@@ -14,6 +14,7 @@ import smtplib
 import sqlite3
 import os
 import time
+import uuid
 import unicodedata
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -95,6 +96,8 @@ from crawler_core import (
     load_runs_df,
     load_site_records_df,
     load_queue_df,
+    assign_pending_queue_batch,
+    delete_crawl_queue_items,
     enqueue_urls,
     load_smtp_config,
     parse_domain_list,
@@ -3090,6 +3093,10 @@ elif page == "📋 Crawl Queue":
                                 page_from=int(item.get("page_from") or 1),
                                 page_to=int(item.get("page_to") or 3),
                             )
+                    batch_id = datetime.utcnow().strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:8]
+                    queued_count = assign_pending_queue_batch(batch_id)
+                    if not queued_count:
+                        raise RuntimeError("Queue mein koi Pending job nahi hai.")
                     snapshot = os.path.join(tempfile.mkdtemp(), "crawler_queue_snapshot.sqlite3")
                     make_db_snapshot(snapshot)
                     with st.spinner("Queue database GitHub par sync ho raha hai..."):
@@ -3107,7 +3114,10 @@ elif page == "📋 Crawl Queue":
                             {"data_repo": queue_data_repo},
                             queue_token,
                         )
-                    st.success("✅ Database sync ho gaya aur workflow start ho gaya. Status refresh karte rahein.")
+                    st.success(
+                        f"✅ Workflow batch `{batch_id}` start ho gaya ({queued_count} queued job(s)). "
+                        "Is batch ka status neeche filter kar sakte hain."
+                    )
                 except Exception as exc:
                     st.error(f"Workflow start failed: {str(exc)[:350]}")
 
@@ -3115,9 +3125,30 @@ elif page == "📋 Crawl Queue":
     if queue_df.empty:
         st.info("Queue abhi khali hai. Upar URLs add karein.")
     else:
+        _batch_ids = sorted(
+            {str(value) for value in queue_df["batch_id"].fillna("") if str(value).strip()},
+            reverse=True,
+        )
+        _batch_filter_options = ["Latest workflow", "All workflows", "Unassigned / historical"] + _batch_ids
+        _selected_batch = st.selectbox(
+            "Workflow batch",
+            _batch_filter_options,
+            key="crawl_queue_batch_filter",
+        )
+        if _selected_batch == "All workflows":
+            _visible_queue = queue_df.copy()
+        elif _selected_batch == "Unassigned / historical":
+            _visible_queue = queue_df[queue_df["batch_id"].fillna("").astype(str).str.strip() == ""].copy()
+        else:
+            _batch_id = _batch_ids[0] if _selected_batch == "Latest workflow" and _batch_ids else _selected_batch
+            _visible_queue = queue_df[queue_df["batch_id"].fillna("").astype(str) == _batch_id].copy()
+            if not _batch_ids:
+                _visible_queue = queue_df[queue_df["batch_id"].fillna("").astype(str).str.strip() == ""].copy()
         st.markdown("### 📊 Live queue status")
+        if _selected_batch == "Latest workflow" and _batch_ids:
+            st.caption(f"Showing only workflow batch `{_batch_ids[0]}`. Select All workflows to see history.")
         qm1, qm2, qm3, qm4 = st.columns(4)
-        qstatus = queue_df["status"].astype(str)
+        qstatus = _visible_queue["status"].astype(str)
         qm1.metric("⏳ Pending", int((qstatus == "Pending").sum()))
         qm2.metric("🔄 Running", int((qstatus == "Running").sum()))
         qm3.metric("✅ Completed", int((qstatus == "Completed").sum()))
@@ -3129,7 +3160,7 @@ elif page == "📋 Crawl Queue":
             default=["Pending", "Running", "Completed", "Failed"], key="queue_status_filter",
         )
         queue_search = qf2.text_input("Search URL / error", key="queue_search").strip().lower()
-        filtered_queue = queue_df[queue_df["status"].isin(queue_status_filter)].copy()
+        filtered_queue = _visible_queue[_visible_queue["status"].isin(queue_status_filter)].copy()
         if queue_search:
             filtered_queue = filtered_queue[
                 filtered_queue.astype(str).apply(lambda row: queue_search in " ".join(row).lower(), axis=1)
@@ -3155,6 +3186,47 @@ elif page == "📋 Crawl Queue":
             key_prefix="crawl_queue_export", show_copy_box=False,
         )
         st.caption("Status `Pending`, `Running`, `Completed`, ya `Failed` aur backlinks/domains/emails counts SQLite mein persist hote hain. Refresh queue status GitHub par saved database se update karta hai.")
+
+        with st.expander("🧹 Clear old queue status", expanded=False):
+            st.caption(
+                "Selected Completed/Failed rows are deleted across all batches. Pending/Running jobs and saved Crawl Database results remain unchanged."
+            )
+            _clear_statuses = st.multiselect(
+                "Delete queue rows with status",
+                ["Completed", "Failed"],
+                key="crawl_queue_clear_statuses",
+            )
+            _confirm_clear = st.checkbox(
+                "I confirm queue-history deletion (Crawl Database results are retained).",
+                key="crawl_queue_clear_confirm",
+            )
+            if st.button("🗑️ Delete selected queue history", key="crawl_queue_clear_button"):
+                if not queue_token:
+                    st.error("GitHub token required hai, taake remote queue database bhi update ho.")
+                elif not _clear_statuses:
+                    st.warning("Delete karne ke liye Completed ya Failed status select karein.")
+                elif not _confirm_clear:
+                    st.warning("Deletion se pehle confirmation checkbox select karein.")
+                elif st.session_state.get("crawl_queue_unsynced"):
+                    st.warning("Local queue changes abhi sync nahi hue. Pehle workflow start/sync karein.")
+                else:
+                    try:
+                        with st.spinner("Latest queue database sync ho raha hai..."):
+                            github_sync_db(
+                                queue_data_repo, rcfg["data_branch"], rcfg["db_path_in_repo"], queue_token
+                            )
+                        _deleted = delete_crawl_queue_items(_clear_statuses)
+                        _snapshot = os.path.join(tempfile.mkdtemp(), "crawler_queue_cleanup.sqlite3")
+                        make_db_snapshot(_snapshot)
+                        with st.spinner("Queue cleanup GitHub par save ho raha hai..."):
+                            github_upload_db(
+                                queue_data_repo, rcfg["data_branch"], rcfg["db_path_in_repo"],
+                                queue_token, _snapshot,
+                            )
+                        st.success(f"{_deleted} completed/failed queue row(s) deleted. Crawl Database data retained.")
+                        st.rerun()
+                    except Exception as exc:
+                        st.error(f"Queue history cleanup failed: {str(exc)[:300]}")
 
 # =========================================================
 # 24. PAGE: CRAWL DATABASE (GitHub Actions ka data — New / Old, filter, export)
@@ -3198,8 +3270,8 @@ elif page == "🗄️ Crawl Database":
         )
         _status_val = {"All": None, "🆕 New (latest run)": STATUS_NEW, "📦 Old (earlier runs)": STATUS_OLD}[_status_label]
 
-        t_bl, t_dom, t_site, t_em, t_art, t_runs = st.tabs(
-            ["🔗 Backlinks", "🌐 Domains", "📧 Sites & Emails", "✉️ Email list", "📰 Articles", "🕒 Run history"]
+        t_bl, t_source, t_dom, t_site, t_em, t_art, t_runs = st.tabs(
+            ["🔗 Backlinks", "🎯 By Source URL", "🌐 Domains", "📧 Sites & Emails", "✉️ Email list", "📰 Articles", "🕒 Run history"]
         )
 
         with t_bl:
@@ -3229,6 +3301,77 @@ elif page == "🗄️ Crawl Database":
                     st.session_state.unique_domain_df, st.session_state.duplicate_domain_df = _u, _d
                     st.session_state.all_grouped_domain_df, st.session_state.domain_summary = _a, _s
                     st.success(f"{len(_bl)} backlinks session mein load ho gaye — ab baqi pages (Unique Domain Finder, Toxic Audit...) use karein.")
+
+        with t_source:
+            _source_backlinks = load_backlinks_df(_status_val)
+            if _source_backlinks.empty:
+                st.info("Is status ke liye koi backlink nahi mila.")
+            else:
+                _source_backlinks = _source_backlinks[
+                    _source_backlinks["Source Article URL"].fillna("").astype(str).str.strip() != ""
+                ].copy()
+                if _source_backlinks.empty:
+                    st.info("Backlinks ke saath source article URL record nahi hai.")
+                else:
+                    _source_summary = (
+                        _source_backlinks.groupby("Source Article URL", as_index=False)
+                        .agg(
+                            **{
+                                "Total Backlinks": ("Backlink URL", "size"),
+                                "Unique Root Domains": ("Root Domain", "nunique"),
+                            }
+                        )
+                        .sort_values(["Total Backlinks", "Source Article URL"], ascending=[False, True])
+                        .reset_index(drop=True)
+                    )
+                    st.markdown("#### Har source article ke backlinks")
+                    st.caption(
+                        "Source Article URL woh page hai jahan crawler ne backlink dekha; count saved records ka exact total hai."
+                    )
+                    st.dataframe(_source_summary, use_container_width=True, hide_index=True)
+                    render_export_buttons(
+                        _source_summary, "crawl_db_source_url_counts", "Backlink Counts by Source URL",
+                        key_prefix="cdb_source_summary",
+                    )
+
+                    _source_counts = dict(zip(
+                        _source_summary["Source Article URL"],
+                        _source_summary["Total Backlinks"],
+                    ))
+                    _selected_source = st.selectbox(
+                        "Specific source URL select karein",
+                        _source_summary["Source Article URL"].tolist(),
+                        format_func=lambda source: f"{source} — {_source_counts[source]} backlinks",
+                        key="cdb_source_url_select",
+                    )
+                    _selected_backlinks = _source_backlinks[
+                        _source_backlinks["Source Article URL"] == _selected_source
+                    ].copy()
+                    st.metric("Total backlinks on selected source", _source_counts[_selected_source])
+                    _source_domains = sorted(
+                        _selected_backlinks["Root Domain"].dropna().astype(str).unique()
+                    )
+                    _selected_domains = st.multiselect(
+                        "Root domain filter",
+                        _source_domains,
+                        key="cdb_source_domain_filter",
+                    )
+                    if _selected_domains:
+                        _selected_backlinks = _selected_backlinks[
+                            _selected_backlinks["Root Domain"].isin(_selected_domains)
+                        ]
+                    if _selected_domains:
+                        st.metric("Rows after domain filter", len(_selected_backlinks))
+                    st.dataframe(_selected_backlinks, use_container_width=True, hide_index=True)
+                    _source_parts = urlparse(_selected_source)
+                    _source_slug = re.sub(
+                        r"[^A-Za-z0-9._-]+", "_",
+                        f"{_source_parts.netloc}{_source_parts.path}",
+                    ).strip("._-") or "source"
+                    render_export_buttons(
+                        _selected_backlinks, f"backlinks_{_source_slug}", "Selected Source URL Backlinks",
+                        key_prefix="cdb_source_detail",
+                    )
 
         with t_dom:
             _dm = load_domains_df(_status_val)

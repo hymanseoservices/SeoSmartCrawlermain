@@ -3073,12 +3073,14 @@ CREATE TABLE IF NOT EXISTS crawl_runs (
     started_at TEXT NOT NULL,
     finished_at TEXT,
     trigger_type TEXT DEFAULT 'manual',
+    batch_id TEXT DEFAULT '',
     status TEXT DEFAULT 'running',
     articles_found INTEGER DEFAULT 0,
     articles_new INTEGER DEFAULT 0,
     backlinks_found INTEGER DEFAULT 0,
     backlinks_new INTEGER DEFAULT 0,
     domains_new INTEGER DEFAULT 0,
+    unique_domains INTEGER DEFAULT 0,
     sites_scanned INTEGER DEFAULT 0,
     emails_found INTEGER DEFAULT 0,
     emails_new INTEGER DEFAULT 0,
@@ -3188,6 +3190,7 @@ def init_crawler_db(db_path=None):
                 emails_found INTEGER DEFAULT 0,
                 emails_filtered INTEGER DEFAULT 0,
                 error_note TEXT DEFAULT '',
+                batch_id TEXT DEFAULT '',
                 added_at TEXT NOT NULL,
                 started_at TEXT DEFAULT '',
                 finished_at TEXT DEFAULT ''
@@ -3201,6 +3204,13 @@ def init_crawler_db(db_path=None):
         queue_columns = {row["name"] for row in c.execute("PRAGMA table_info(crawl_queue)").fetchall()}
         if "emails_filtered" not in queue_columns:
             c.execute("ALTER TABLE crawl_queue ADD COLUMN emails_filtered INTEGER DEFAULT 0")
+        if "batch_id" not in queue_columns:
+            c.execute("ALTER TABLE crawl_queue ADD COLUMN batch_id TEXT DEFAULT ''")
+        run_columns = {row["name"] for row in c.execute("PRAGMA table_info(crawl_runs)").fetchall()}
+        if "unique_domains" not in run_columns:
+            c.execute("ALTER TABLE crawl_runs ADD COLUMN unique_domains INTEGER DEFAULT 0")
+        if "batch_id" not in run_columns:
+            c.execute("ALTER TABLE crawl_runs ADD COLUMN batch_id TEXT DEFAULT ''")
         c.execute("CREATE INDEX IF NOT EXISTS idx_crawl_queue_status ON crawl_queue(status, id)")
         for table in CRAWL_TABLES:
             c.execute(f"CREATE VIEW IF NOT EXISTS {table}_new AS SELECT * FROM {table} WHERE status = 'new'")
@@ -3245,6 +3255,35 @@ def load_queue_df(db_path=None):
     with db_session(db_path) as conn:
         rows = conn.execute("SELECT * FROM crawl_queue ORDER BY id DESC").fetchall()
     return pd.DataFrame([dict(row) for row in rows])
+
+
+def assign_pending_queue_batch(batch_id, db_path=None) -> int:
+    """Tag all pending queue entries with the workflow batch that will process them."""
+    if not str(batch_id or "").strip():
+        raise ValueError("Queue batch ID cannot be empty")
+    with db_session(db_path) as conn:
+        cur = conn.execute(
+            "UPDATE crawl_queue SET batch_id=? WHERE status='Pending'",
+            (str(batch_id).strip(),),
+        )
+        return cur.rowcount
+
+
+def delete_crawl_queue_items(statuses, db_path=None) -> int:
+    """Delete only completed/failed queue history; active and pending jobs are protected."""
+    allowed = {"Completed", "Failed"}
+    selected = sorted(set(statuses or []))
+    if not selected:
+        return 0
+    if not set(selected).issubset(allowed):
+        raise ValueError("Only Completed and Failed queue items can be deleted")
+    placeholders = ",".join("?" for _ in selected)
+    with db_session(db_path) as conn:
+        cur = conn.execute(
+            f"DELETE FROM crawl_queue WHERE status IN ({placeholders})",
+            selected,
+        )
+        return cur.rowcount
 
 
 def update_queue_item(queue_id, status=None, stats=None, error_note=None, db_path=None):
@@ -3341,12 +3380,17 @@ def process_pending_queue(db_path=None, trigger="queue", log=None):
                         "page_to": int(item.get("page_to") or 3),
                     }],
                     "extra_site_urls": [],
+                    # The manual Backlink Finder scans every selected article on every run.
+                    "rescan_known_articles": True,
                     "extract_emails": (
                         job_type == "combined"
                         or (job_type == "category" and str(item.get("extract_emails", "Auto")).lower() == "auto")
                     ),
                 })
-                stats = run_crawl(cfg, trigger=f"{trigger}:{job_type}", db_path=db_path, log=log)
+                stats = run_crawl(
+                    cfg, trigger=f"{trigger}:{job_type}", db_path=db_path,
+                    log=log, batch_id=str(item.get("batch_id") or ""),
+                )
                 if job_type == "combined" and stats.get("run_id"):
                     with db_session(db_path) as conn:
                         roots = [
@@ -3365,7 +3409,10 @@ def process_pending_queue(db_path=None, trigger="queue", log=None):
                     "extract_emails": True,
                     "max_sites_per_run": 1,
                 })
-                stats = run_crawl(cfg, trigger=f"{trigger}:{job_type}", db_path=db_path, log=log)
+                stats = run_crawl(
+                    cfg, trigger=f"{trigger}:{job_type}", db_path=db_path,
+                    log=log, batch_id=str(item.get("batch_id") or ""),
+                )
                 stats.update(filter_emails_for_urls([item["url"]], db_path=db_path, log=log))
             elif job_type == "email_filter":
                 stats = filter_emails_for_urls([item["url"]], db_path=db_path, log=log)
@@ -3404,14 +3451,14 @@ def record_scan_history_db(tool_name, target_summary, primary_count, secondary_c
 
 
 # ---------- run lifecycle ----------
-def begin_crawl_run(trigger="manual", config=None, db_path=None) -> int:
+def begin_crawl_run(trigger="manual", config=None, db_path=None, batch_id="") -> int:
     """Naya run shuru: pichhle run ke 'new' records ab 'old' ho jaate hain."""
     with db_session(db_path) as c:
         for table in CRAWL_TABLES:
             c.execute(f"UPDATE {table} SET status = 'old' WHERE status = 'new'")
         cur = c.execute(
-            "INSERT INTO crawl_runs(started_at, trigger_type, status, config_json) VALUES(?,?,?,?)",
-            (utc_now(), str(trigger), "running", json.dumps(config or {}, default=str)),
+            "INSERT INTO crawl_runs(started_at, trigger_type, batch_id, status, config_json) VALUES(?,?,?,?,?)",
+            (utc_now(), str(trigger), str(batch_id or ""), "running", json.dumps(config or {}, default=str)),
         )
         return cur.lastrowid
 
@@ -3423,11 +3470,13 @@ def finish_crawl_run(run_id, status, stats=None, notes="", db_path=None):
     with db_session(db_path) as c:
         c.execute(
             "UPDATE crawl_runs SET finished_at=?, status=?, articles_found=?, articles_new=?, backlinks_found=?, "
-            "backlinks_new=?, domains_new=?, sites_scanned=?, emails_found=?, emails_new=?, db_size_mb=?, notes=? "
+            "backlinks_new=?, domains_new=?, unique_domains=?, sites_scanned=?, emails_found=?, emails_new=?, "
+            "db_size_mb=?, notes=? "
             "WHERE id=?",
             (utc_now(), status, stats.get("articles_found", 0), stats.get("articles_new", 0),
              stats.get("backlinks_found", 0), stats.get("backlinks_new", 0), stats.get("domains_new", 0),
-             stats.get("sites_scanned", 0), stats.get("emails_found", 0), stats.get("emails_new", 0),
+             stats.get("unique_domains", 0), stats.get("sites_scanned", 0), stats.get("emails_found", 0),
+             stats.get("emails_new", 0),
              size_mb, str(notes)[:4000], run_id),
         )
 
@@ -3599,9 +3648,11 @@ def _where_status(status):
 def load_runs_df(limit=200, db_path=None) -> pd.DataFrame:
     return _read_df(
         "SELECT id AS \"Run ID\", started_at AS \"Started (UTC)\", finished_at AS \"Finished (UTC)\", "
-        "trigger_type AS \"Trigger\", status AS \"Status\", articles_found AS \"Articles Found\", "
+        "trigger_type AS \"Trigger\", batch_id AS \"Workflow Batch\", status AS \"Status\", "
+        "articles_found AS \"Articles Found\", "
         "articles_new AS \"Articles New\", backlinks_found AS \"Backlinks Found\", backlinks_new AS \"Backlinks New\", "
-        "domains_new AS \"Domains New\", sites_scanned AS \"Sites Scanned\", emails_found AS \"Emails Found\", "
+        "domains_new AS \"Domains New\", unique_domains AS \"Unique Domains\", "
+        "sites_scanned AS \"Sites Scanned\", emails_found AS \"Emails Found\", "
         "emails_new AS \"Emails New\", db_size_mb AS \"DB Size (MB)\", notes AS \"Notes\" "
         "FROM crawl_runs ORDER BY id DESC LIMIT ?", (int(limit),), db_path)
 
@@ -3780,7 +3831,7 @@ def build_domain_filter_cfg(spec=None) -> dict:
     }
 
 
-def run_crawl(config=None, trigger="manual", db_path=None, log=None) -> dict:
+def run_crawl(config=None, trigger="manual", db_path=None, log=None, batch_id="") -> dict:
     """Poora pipeline: categories -> articles -> backlinks -> unique domains (+filter) -> email scan -> DB."""
     log = log or (lambda msg: print(msg, flush=True))
     cfg = merge_crawl_config(config)
@@ -3793,7 +3844,7 @@ def run_crawl(config=None, trigger="manual", db_path=None, log=None) -> dict:
     delay, use_browser = float(cfg["delay"]), bool(cfg["use_browser"])
     proxy_url = os.environ.get("CRAWLER_PROXY_URL", "").strip()
 
-    run_id = begin_crawl_run(trigger, cfg)
+    run_id = begin_crawl_run(trigger, cfg, batch_id=batch_id)
     stats = {"run_id": run_id, "articles_found": 0, "articles_new": 0, "backlinks_found": 0, "backlinks_new": 0,
              "domains_new": 0, "unique_domains": 0, "sites_scanned": 0, "emails_found": 0, "emails_new": 0}
     notes, status = [], "completed"
