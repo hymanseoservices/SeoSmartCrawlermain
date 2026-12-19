@@ -3198,8 +3198,8 @@ elif page == "🗄️ Crawl Database":
         )
         _status_val = {"All": None, "🆕 New (latest run)": STATUS_NEW, "📦 Old (earlier runs)": STATUS_OLD}[_status_label]
 
-        t_bl, t_dom, t_site, t_em, t_art, t_runs = st.tabs(
-            ["🔗 Backlinks", "🌐 Domains", "📧 Sites & Emails", "✉️ Email list", "📰 Articles", "🕒 Run history"]
+        t_bl, t_source, t_dom, t_site, t_em, t_art, t_runs = st.tabs(
+            ["🔗 Backlinks", "🎯 By Source URL", "🌐 Domains", "📧 Sites & Emails", "✉️ Email list", "📰 Articles", "🕒 Run history"]
         )
 
         with t_bl:
@@ -3229,6 +3229,77 @@ elif page == "🗄️ Crawl Database":
                     st.session_state.unique_domain_df, st.session_state.duplicate_domain_df = _u, _d
                     st.session_state.all_grouped_domain_df, st.session_state.domain_summary = _a, _s
                     st.success(f"{len(_bl)} backlinks session mein load ho gaye — ab baqi pages (Unique Domain Finder, Toxic Audit...) use karein.")
+
+        with t_source:
+            _source_backlinks = load_backlinks_df(_status_val)
+            if _source_backlinks.empty:
+                st.info("Is status ke liye koi backlink nahi mila.")
+            else:
+                _source_backlinks = _source_backlinks[
+                    _source_backlinks["Source Article URL"].fillna("").astype(str).str.strip() != ""
+                ].copy()
+                if _source_backlinks.empty:
+                    st.info("Backlinks ke saath source article URL record nahi hai.")
+                else:
+                    _source_summary = (
+                        _source_backlinks.groupby("Source Article URL", as_index=False)
+                        .agg(
+                            **{
+                                "Total Backlinks": ("Backlink URL", "size"),
+                                "Unique Root Domains": ("Root Domain", "nunique"),
+                            }
+                        )
+                        .sort_values(["Total Backlinks", "Source Article URL"], ascending=[False, True])
+                        .reset_index(drop=True)
+                    )
+                    st.markdown("#### Har source article ke backlinks")
+                    st.caption(
+                        "Source Article URL woh page hai jahan crawler ne backlink dekha; count saved records ka exact total hai."
+                    )
+                    st.dataframe(_source_summary, use_container_width=True, hide_index=True)
+                    render_export_buttons(
+                        _source_summary, "crawl_db_source_url_counts", "Backlink Counts by Source URL",
+                        key_prefix="cdb_source_summary",
+                    )
+
+                    _source_counts = dict(zip(
+                        _source_summary["Source Article URL"],
+                        _source_summary["Total Backlinks"],
+                    ))
+                    _selected_source = st.selectbox(
+                        "Specific source URL select karein",
+                        _source_summary["Source Article URL"].tolist(),
+                        format_func=lambda source: f"{source} — {_source_counts[source]} backlinks",
+                        key="cdb_source_url_select",
+                    )
+                    _selected_backlinks = _source_backlinks[
+                        _source_backlinks["Source Article URL"] == _selected_source
+                    ].copy()
+                    st.metric("Total backlinks on selected source", _source_counts[_selected_source])
+                    _source_domains = sorted(
+                        _selected_backlinks["Root Domain"].dropna().astype(str).unique()
+                    )
+                    _selected_domains = st.multiselect(
+                        "Root domain filter",
+                        _source_domains,
+                        key="cdb_source_domain_filter",
+                    )
+                    if _selected_domains:
+                        _selected_backlinks = _selected_backlinks[
+                            _selected_backlinks["Root Domain"].isin(_selected_domains)
+                        ]
+                    if _selected_domains:
+                        st.metric("Rows after domain filter", len(_selected_backlinks))
+                    st.dataframe(_selected_backlinks, use_container_width=True, hide_index=True)
+                    _source_parts = urlparse(_selected_source)
+                    _source_slug = re.sub(
+                        r"[^A-Za-z0-9._-]+", "_",
+                        f"{_source_parts.netloc}{_source_parts.path}",
+                    ).strip("._-") or "source"
+                    render_export_buttons(
+                        _selected_backlinks, f"backlinks_{_source_slug}", "Selected Source URL Backlinks",
+                        key_prefix="cdb_source_detail",
+                    )
 
         with t_dom:
             _dm = load_domains_df(_status_val)
