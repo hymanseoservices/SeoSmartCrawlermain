@@ -5,6 +5,7 @@
   "article_limit": 300,
   "delay": 0.5,
   "use_browser": false,
+  "queue_use_browser": true,
   "backlink_workers": 6,
   "rescan_known_articles": false,
   "extract_emails": true,
