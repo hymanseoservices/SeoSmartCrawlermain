@@ -16,10 +16,11 @@ import smtplib
 import sqlite3
 import os
 import time
+import traceback
 import unicodedata
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime
+from datetime import datetime, timezone
 from email.message import EmailMessage
 from html import unescape
 from urllib.parse import (
@@ -3166,12 +3167,150 @@ CREATE INDEX IF NOT EXISTS idx_domains_status ON domains(status);
 
 
 def init_crawler_db(db_path=None):
-    """Saari tables + new/old views banata hai (safe to call repeatedly)."""
+    """Saari tables + new/old views + persistent crawl queue banata hai."""
     with db_session(db_path) as c:
         c.executescript(_CRAWL_SCHEMA)
+        c.execute("""
+            CREATE TABLE IF NOT EXISTS crawl_queue (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                url TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'Pending',
+                job_type TEXT NOT NULL DEFAULT 'category',
+                extract_emails TEXT NOT NULL DEFAULT 'Auto',
+                page_from INTEGER DEFAULT 1,
+                page_to INTEGER DEFAULT 3,
+                articles_found INTEGER DEFAULT 0,
+                backlinks_found INTEGER DEFAULT 0,
+                unique_domains INTEGER DEFAULT 0,
+                emails_found INTEGER DEFAULT 0,
+                error_note TEXT DEFAULT '',
+                added_at TEXT NOT NULL,
+                started_at TEXT DEFAULT '',
+                finished_at TEXT DEFAULT ''
+            )
+        """)
+        c.execute("CREATE INDEX IF NOT EXISTS idx_crawl_queue_status ON crawl_queue(status, id)")
         for table in CRAWL_TABLES:
             c.execute(f"CREATE VIEW IF NOT EXISTS {table}_new AS SELECT * FROM {table} WHERE status = 'new'")
             c.execute(f"CREATE VIEW IF NOT EXISTS {table}_old AS SELECT * FROM {table} WHERE status = 'old'")
+
+
+def enqueue_urls(urls, job_type="category", extract_emails="Auto", page_from=1, page_to=3, db_path=None):
+    """URLs ko existing SQLite database ki persistent queue mein Pending status se add karta hai."""
+    init_crawler_db(db_path)
+    raw_urls = urls.splitlines() if isinstance(urls, str) else list(urls or [])
+    normalized, seen = [], set()
+    for raw in raw_urls:
+        url = ensure_url(raw)
+        if url and url not in seen:
+            normalized.append(url)
+            seen.add(url)
+    if job_type not in ("category", "site_emails"):
+        raise ValueError("job_type must be 'category' or 'site_emails'")
+    email_mode = str(extract_emails or "Auto").strip().title()
+    if email_mode not in ("Auto", "Manual"):
+        email_mode = "Auto"
+    p_from = max(1, int(page_from or 1))
+    p_to = max(p_from, int(page_to or p_from))
+    now, ids = utc_now(), []
+    with db_session(db_path) as conn:
+        for url in normalized:
+            cur = conn.execute(
+                """INSERT INTO crawl_queue
+                   (url,status,job_type,extract_emails,page_from,page_to,added_at)
+                   VALUES(?,?,?,?,?,?,?)""",
+                (url, "Pending", job_type, email_mode, p_from, p_to, now),
+            )
+            ids.append(int(cur.lastrowid))
+    return ids
+
+
+def load_queue_df(db_path=None):
+    """Queue ko dashboard ke liye DataFrame mein return karta hai."""
+    init_crawler_db(db_path)
+    with db_session(db_path) as conn:
+        rows = conn.execute("SELECT * FROM crawl_queue ORDER BY id DESC").fetchall()
+    return pd.DataFrame([dict(row) for row in rows])
+
+
+def update_queue_item(queue_id, status=None, stats=None, error_note=None, db_path=None):
+    """Queue status, counts aur timestamps update karta hai."""
+    stats = stats or {}
+    now, fields, values = utc_now(), [], []
+    if status is not None:
+        fields.append("status=?")
+        values.append(str(status))
+        if status == "Running":
+            fields.append("started_at=?")
+            values.append(now)
+        if status in ("Completed", "Failed"):
+            fields.append("finished_at=?")
+            values.append(now)
+    for col, stat_key in (
+        ("articles_found", "articles_found"),
+        ("backlinks_found", "backlinks_found"),
+        ("unique_domains", "unique_domains"),
+        ("emails_found", "emails_found"),
+    ):
+        if stat_key in stats:
+            fields.append(f"{col}=?")
+            values.append(int(stats.get(stat_key) or 0))
+    if error_note is not None:
+        fields.append("error_note=?")
+        values.append(str(error_note)[:2000])
+    if fields:
+        values.append(int(queue_id))
+        with db_session(db_path) as conn:
+            conn.execute(f"UPDATE crawl_queue SET {', '.join(fields)} WHERE id=?", values)
+
+
+def process_pending_queue(db_path=None, trigger="queue", log=None):
+    """Pending URLs ko serially process karta hai aur har item ka status SQLite mein save karta hai."""
+    log = log or (lambda message: print(message, flush=True))
+    set_db_path(db_path)
+    init_crawler_db(db_path)
+    with db_session(db_path) as conn:
+        pending = [dict(row) for row in conn.execute(
+            "SELECT * FROM crawl_queue WHERE status='Pending' ORDER BY id ASC"
+        ).fetchall()]
+    summary = {"processed": 0, "completed": 0, "failed": 0}
+    for item in pending:
+        qid = item["id"]
+        update_queue_item(qid, status="Running", error_note="", db_path=db_path)
+        log(f"[Queue #{qid}] Running {item['job_type']}: {item['url']}")
+        try:
+            if item["job_type"] == "category":
+                cfg = merge_crawl_config({
+                    "category_jobs": [{
+                        "url": item["url"],
+                        "page_from": int(item.get("page_from") or 1),
+                        "page_to": int(item.get("page_to") or 3),
+                    }],
+                    "extra_site_urls": [],
+                    "extract_emails": str(item.get("extract_emails", "Auto")).lower() == "auto",
+                })
+            else:
+                # site_emails job ka maqsad hi email extraction hai, is liye scan enabled rahega.
+                cfg = merge_crawl_config({
+                    "category_jobs": [],
+                    "extra_site_urls": [item["url"]],
+                    "extract_emails": True,
+                    "max_sites_per_run": 1,
+                })
+            stats = run_crawl(cfg, trigger=f"{trigger}:{item['job_type']}", db_path=db_path, log=log)
+            final_status = "Failed" if stats.get("status") == "failed" else "Completed"
+            note = " | ".join(stats.get("notes", []) or [])
+            update_queue_item(qid, status=final_status, stats=stats, error_note=note, db_path=db_path)
+            summary["completed" if final_status == "Completed" else "failed"] += 1
+            summary["processed"] += 1
+            log(f"[Queue #{qid}] {final_status}")
+        except Exception as exc:
+            update_queue_item(qid, status="Failed", error_note=str(exc), db_path=db_path)
+            summary["failed"] += 1
+            summary["processed"] += 1
+            log(f"[Queue #{qid}] Failed: {exc}")
+    log(f"[Queue] Finished: {json.dumps(summary)}")
+    return summary
 
 
 def record_scan_history_db(tool_name, target_summary, primary_count, secondary_count, status="Completed", details=None):
@@ -3473,11 +3612,22 @@ def db_counts(db_path=None) -> dict:
     return out
 
 
+def safe_storage_threshold(value=None, fallback=80.0) -> float:
+    """Empty ya invalid threshold ko safe default 80 MB par normalize karta hai."""
+    try:
+        parsed = float(str(value).strip())
+        if parsed > 0:
+            return parsed
+    except (TypeError, ValueError):
+        pass
+    return float(fallback)
+
+
 def storage_report(db_path=None, threshold_mb=80.0) -> dict:
     """Database ka size aur kya threshold cross hua (doosri repo par switch ka faisla)."""
     path = os.path.abspath(db_path or HISTORY_DB)
     size_mb = round(os.path.getsize(path) / 1048576, 3) if os.path.exists(path) else 0.0
-    threshold_mb = float(threshold_mb or 0)
+    threshold_mb = safe_storage_threshold(threshold_mb)
     return {
         "db_path": path,
         "size_mb": size_mb,
@@ -3572,7 +3722,7 @@ def run_crawl(config=None, trigger="manual", db_path=None, log=None) -> dict:
 
     run_id = begin_crawl_run(trigger, cfg)
     stats = {"run_id": run_id, "articles_found": 0, "articles_new": 0, "backlinks_found": 0, "backlinks_new": 0,
-             "domains_new": 0, "sites_scanned": 0, "emails_found": 0, "emails_new": 0}
+             "domains_new": 0, "unique_domains": 0, "sites_scanned": 0, "emails_found": 0, "emails_new": 0}
     notes, status = [], "completed"
     log(f"=== Crawl run #{run_id} started (trigger={trigger}) ===")
 
@@ -3645,6 +3795,7 @@ def run_crawl(config=None, trigger="manual", db_path=None, log=None) -> dict:
         site_targets, backlink_map = [], {}
         if url_items:
             unique_df, _dup, _all, summary = group_urls_by_root_domain(url_items)
+            stats["unique_domains"] = int(summary.get("unique_domains", len(unique_df)))
             domain_rows = []
             bl_df = pd.DataFrame(run_backlinks) if run_backlinks else pd.DataFrame()
             for _, row in unique_df.iterrows():
@@ -3749,15 +3900,22 @@ def main(argv=None) -> int:
     ap.add_argument("--trigger", default="manual", help="schedule | workflow_dispatch | manual")
     ap.add_argument("--max-runtime", type=float, help="Override max_runtime_minutes")
     ap.add_argument("--storage-report", action="store_true", help="Sirf database size check karo (crawl nahi)")
-    ap.add_argument("--threshold-mb", type=float, default=float(os.environ.get("STORAGE_THRESHOLD_MB", 80)))
+    ap.add_argument("--run-queue", action="store_true", help="SQLite crawl_queue ke Pending URLs serially process karo")
+    ap.add_argument("--threshold-mb", default=os.environ.get("STORAGE_THRESHOLD_MB", "80"))
     args = ap.parse_args(argv)
     set_db_path(args.db)
 
+    threshold_mb = safe_storage_threshold(args.threshold_mb)
     if args.storage_report:
-        rep = storage_report(threshold_mb=args.threshold_mb)
+        rep = storage_report(threshold_mb=threshold_mb)
         print(json.dumps(rep, indent=2))
         _write_github_output({"size_mb": rep["size_mb"], "over_threshold": rep["over_threshold"]})
         return 0
+
+    if args.run_queue:
+        queue_summary = process_pending_queue(db_path=args.db, trigger=args.trigger)
+        print(json.dumps(queue_summary, indent=2))
+        return 1 if queue_summary.get("failed", 0) and not queue_summary.get("completed", 0) else 0
 
     cfg = load_crawl_config(args.config) if os.path.exists(args.config) else merge_crawl_config({})
     if not os.path.exists(args.config):
@@ -3765,7 +3923,7 @@ def main(argv=None) -> int:
     if args.max_runtime:
         cfg["max_runtime_minutes"] = args.max_runtime
     stats = run_crawl(cfg, trigger=args.trigger)
-    rep = storage_report(threshold_mb=args.threshold_mb)
+    rep = storage_report(threshold_mb=threshold_mb)
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
         with open(summary_path, "a", encoding="utf-8") as f:
