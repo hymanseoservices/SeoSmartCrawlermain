@@ -93,6 +93,8 @@ from crawler_core import (
     load_persistent_history,
     load_runs_df,
     load_site_records_df,
+    load_queue_df,
+    enqueue_urls,
     load_smtp_config,
     parse_domain_list,
     parse_raw_url_list,
@@ -740,6 +742,30 @@ def github_download_db(repo: str, branch: str, path: str, token: str) -> bytes:
     resp.raise_for_status()
     return resp.content
 
+def github_upload_db(repo: str, branch: str, path: str, token: str, file_path: str) -> dict:
+    """SQLite snapshot ko GitHub data branch par upload/replace karta hai."""
+    import base64
+    api_url = f"https://api.github.com/repos/{repo}/contents/{path.lstrip('/')}"
+    current = requests.get(api_url, params={"ref": branch}, headers=_gh_headers(token), timeout=60)
+    sha = None
+    if current.status_code == 200:
+        sha = current.json().get("sha")
+    elif current.status_code != 404:
+        current.raise_for_status()
+    with open(file_path, "rb") as handle:
+        encoded = base64.b64encode(handle.read()).decode("ascii")
+    payload = {
+        "message": "Queue update: upload local crawler SQLite database",
+        "content": encoded,
+        "branch": branch,
+    }
+    if sha:
+        payload["sha"] = sha
+    response = requests.put(api_url, headers=_gh_headers(token), json=payload, timeout=240)
+    response.raise_for_status()
+    return response.json()
+
+
 def github_dispatch_workflow(repo: str, workflow_file: str, ref: str, inputs: dict, token: str) -> None:
     resp = requests.post(
         f"https://api.github.com/repos/{repo}/actions/workflows/{workflow_file}/dispatches",
@@ -824,6 +850,7 @@ with st.sidebar:
         ("📊 Reports Center", "📊  Reports Center"),
         ("🕒 Scan History", "🕒  Scan History"),
         ("🗄️ Crawl Database", "🗄️  Crawl Database"),
+        ("📋 Crawl Queue", "📋  Crawl Queue"),
         ("☁️ Backup & Repo", "☁️  Backup & Repo"),
         ("⚙️ Settings", "⚙️  Settings"),
     ]
@@ -2870,7 +2897,96 @@ elif page == "⚙️ Settings":
 
 
 # =========================================================
-# 23. PAGE: CRAWL DATABASE (GitHub Actions ka data — New / Old, filter, export)
+# 23. PAGE: CRAWL QUEUE (SQLite-backed bulk URL jobs)
+# =========================================================
+elif page == "📋 Crawl Queue":
+    st.markdown(
+        """
+        <div class="page-header-wrap">
+            <div class="eyebrow">PERSISTENT SQLITE QUEUE • GITHUB ACTIONS RUNNER</div>
+            <h2 class="page-main-title">📋 Crawl Queue</h2>
+            <p class="page-sub-desc">1 ya 100+ URLs queue mein add karein. GitHub Actions Pending jobs ko serially process karega; status isi SQLite database mein save rahega.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    init_crawler_db()
+
+    with st.container(border=True):
+        st.markdown("### ➕ Add URLs to queue")
+        with st.form("crawl_queue_add_form", clear_on_submit=True):
+            queue_urls_text = st.text_area(
+                "Website / category URLs — one URL per line",
+                height=170,
+                placeholder="https://example.com/category/technology/\nhttps://example.org/category/business/\nhttps://example.net",
+            )
+            q1, q2, q3 = st.columns(3)
+            queue_job_type = q1.selectbox(
+                "Job Type", ["category", "site_emails"],
+                format_func=lambda v: "Category → Articles + Backlinks" if v == "category" else "Website → Email Extraction",
+            )
+            queue_email_mode = q2.selectbox(
+                "Email Mode", ["Auto", "Manual"],
+                help="Auto: category job ke baad email extraction bhi karega. Manual: category/backlink crawl karega, automatic email extraction skip hogi. site_emails job hamesha email scan karta hai.",
+            )
+            queue_page_from = q3.number_input("Page From", min_value=1, max_value=10000, value=1, step=1)
+            queue_page_to = st.number_input("Page To", min_value=1, max_value=10000, value=3, step=1)
+            queue_submit = st.form_submit_button("➕ Add URLs to SQLite Queue", type="primary", use_container_width=True)
+            if queue_submit:
+                if not queue_urls_text.strip():
+                    st.error("Kam az kam ek URL enter karein.")
+                elif int(queue_page_to) < int(queue_page_from):
+                    st.error("Page To, Page From se chhota nahi ho sakta.")
+                else:
+                    try:
+                        added_ids = enqueue_urls(
+                            queue_urls_text,
+                            job_type=queue_job_type,
+                            extract_emails=queue_email_mode,
+                            page_from=int(queue_page_from),
+                            page_to=int(queue_page_to),
+                        )
+                        if added_ids:
+                            st.success(f"✅ {len(added_ids)} URL(s) queue mein add ho gaye. Queue IDs: {added_ids[0]}–{added_ids[-1]}")
+                        else:
+                            st.warning("Koi valid HTTP/HTTPS URL nahi mila. URLs check karein.")
+                    except Exception as exc:
+                        st.error(f"Queue add failed: {str(exc)[:300]}")
+
+    queue_df = load_queue_df()
+    if queue_df.empty:
+        st.info("Queue abhi khali hai. Upar URLs add karein.")
+    else:
+        st.markdown("### 📊 Live queue status")
+        qm1, qm2, qm3, qm4 = st.columns(4)
+        qstatus = queue_df["status"].astype(str)
+        qm1.metric("⏳ Pending", int((qstatus == "Pending").sum()))
+        qm2.metric("🔄 Running", int((qstatus == "Running").sum()))
+        qm3.metric("✅ Completed", int((qstatus == "Completed").sum()))
+        qm4.metric("❌ Failed", int((qstatus == "Failed").sum()))
+
+        qf1, qf2 = st.columns([1, 2])
+        queue_status_filter = qf1.multiselect(
+            "Filter status", ["Pending", "Running", "Completed", "Failed"],
+            default=["Pending", "Running", "Completed", "Failed"], key="queue_status_filter",
+        )
+        queue_search = qf2.text_input("Search URL / error", key="queue_search").strip().lower()
+        filtered_queue = queue_df[queue_df["status"].isin(queue_status_filter)].copy()
+        if queue_search:
+            filtered_queue = filtered_queue[
+                filtered_queue.astype(str).apply(lambda row: queue_search in " ".join(row).lower(), axis=1)
+            ]
+        if st.button("🔄 Refresh queue status", use_container_width=True, key="queue_refresh"):
+            st.rerun()
+        st.dataframe(filtered_queue, use_container_width=True, hide_index=True)
+        render_export_buttons(
+            filtered_queue, "crawl_queue", "Crawl Queue",
+            key_prefix="crawl_queue_export", show_copy_box=False,
+        )
+        st.caption("Note: Refresh ke baad GitHub Actions se synced SQLite database ke latest status nazar aayenge. Queue process karne ke liye ☁️ Backup & Repo se workflow trigger karein.")
+
+# =========================================================
+# 24. PAGE: CRAWL DATABASE (GitHub Actions ka data — New / Old, filter, export)
 # =========================================================
 elif page == "🗄️ Crawl Database":
     st.markdown(
@@ -3130,6 +3246,25 @@ elif page == "☁️ Backup & Repo":
         if st.session_state.get("bk_runs_df") is not None:
             st.dataframe(st.session_state["bk_runs_df"], use_container_width=True, hide_index=True,
                          column_config={"URL": st.column_config.LinkColumn("URL")})
+
+        st.markdown("#### ⬆️ Publish local SQLite database (including Pending queue)")
+        st.caption("Queue mein add kiye gaye URLs pehle local database mein save hote hain. GitHub Actions ko un tak access dene ke liye workflow trigger karne se pehle yahan database data branch par upload karein.")
+        if st.button("⬆️ Push local database to data repo", use_container_width=True, key="bk_push_db_btn"):
+            if not (_data_repo and gh_token):
+                st.error("Data repo aur GitHub token dono chahiye.")
+            elif not os.path.exists(HISTORY_DB):
+                st.error("Local database nahi mila. Pehle queue mein URLs add karein ya database initialize karein.")
+            else:
+                try:
+                    _tmp_push = os.path.join(tempfile.mkdtemp(), "crawler_queue_snapshot.sqlite3")
+                    make_db_snapshot(_tmp_push)
+                    with st.spinner("SQLite snapshot data branch par upload ho raha hai..."):
+                        _push_result = github_upload_db(
+                            _data_repo, rcfg["data_branch"], rcfg["db_path_in_repo"], gh_token, _tmp_push
+                        )
+                    st.success("✅ Local database aur Pending queue data branch par upload ho gaye. Ab workflow trigger kar sakte hain.")
+                except Exception as exc:
+                    st.error(f"Database push failed: {str(exc)[:350]}")
 
     # ---- 3. Manual workflow trigger ----
     with st.container(border=True):
