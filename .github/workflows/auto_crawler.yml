@@ -54,9 +54,9 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-crawler.txt
 
-      - name: Install Playwright (only if config enables JS fallback)
+      - name: Install Playwright (when crawler config enables browser fallback)
         run: |
-          if [ -f "$CONFIG_PATH" ] && python -c "import json,sys; sys.exit(0 if json.load(open('$CONFIG_PATH')).get('use_browser') else 1)"; then
+          if [ -f "$CONFIG_PATH" ] && python -c "import json,sys; c=json.load(open(sys.argv[1])); sys.exit(0 if c.get('use_browser') or c.get('queue_use_browser') else 1)" "$CONFIG_PATH"; then
             pip install playwright
             playwright install --with-deps chromium
           else
@@ -103,7 +103,7 @@ jobs:
           TRIGGER: ${{ github.event_name }}
           CRAWLER_PROXY_URL: ${{ secrets.CRAWLER_PROXY_URL }}
         run: |
-          python crawler_core.py --db "$DB_PATH" --trigger "$TRIGGER" --run-queue
+          python crawler_core.py --config "$CONFIG_PATH" --db "$DB_PATH" --trigger "$TRIGGER" --run-queue
 
       - name: Run scheduled config crawler jobs
         if: github.event_name == 'schedule'

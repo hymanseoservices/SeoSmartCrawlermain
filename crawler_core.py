@@ -3356,11 +3356,13 @@ def filter_emails_for_urls(urls, db_path=None, log=None):
     return {"emails_found": len(result_rows), "emails_filtered": verified}
 
 
-def process_pending_queue(db_path=None, trigger="queue", log=None):
+def process_pending_queue(db_path=None, trigger="queue", log=None, config=None):
     """Pending URLs ko serially process karta hai aur har item ka status SQLite mein save karta hai."""
     log = log or (lambda message: print(message, flush=True))
     set_db_path(db_path)
     init_crawler_db(db_path)
+    queue_config = merge_crawl_config(config)
+    queue_use_browser = bool(queue_config.get("queue_use_browser", queue_config["use_browser"]))
     with db_session(db_path) as conn:
         pending = [dict(row) for row in conn.execute(
             "SELECT * FROM crawl_queue WHERE status='Pending' ORDER BY id ASC"
@@ -3382,6 +3384,7 @@ def process_pending_queue(db_path=None, trigger="queue", log=None):
                     "extra_site_urls": [],
                     # The manual Backlink Finder scans every selected article on every run.
                     "rescan_known_articles": True,
+                    "use_browser": queue_use_browser,
                     "extract_emails": (
                         job_type == "combined"
                         or (job_type == "category" and str(item.get("extract_emails", "Auto")).lower() == "auto")
@@ -3420,6 +3423,13 @@ def process_pending_queue(db_path=None, trigger="queue", log=None):
                 raise ValueError(f"Unsupported crawl queue job_type: {job_type}")
             final_status = "Failed" if stats.get("status") == "failed" else "Completed"
             note = " | ".join(stats.get("notes", []) or [])
+            if (
+                final_status == "Completed"
+                and job_type in ("category", "backlinks_only", "combined")
+                and stats.get("articles_found", 0) > 0
+                and stats.get("backlinks_found", 0) == 0
+            ):
+                note = "Articles found but no backlinks extracted. Review article crawl errors or site access restrictions."
             update_queue_item(qid, status=final_status, stats=stats, error_note=note, db_path=db_path)
             summary["completed" if final_status == "Completed" else "failed"] += 1
             summary["processed"] += 1
@@ -3775,6 +3785,7 @@ DEFAULT_CRAWL_CONFIG = {
     "article_limit": 300,
     "delay": DEFAULT_DELAY,
     "use_browser": False,             # Playwright fallback
+    "queue_use_browser": False,       # Queue-only JS fallback; manual/scheduled settings stay independent
     "backlink_workers": 6,
     "rescan_known_articles": False,   # False = jo articles pehle crawl ho chuke unhein skip karo
     "extract_emails": True,
@@ -4008,7 +4019,8 @@ def main(argv=None) -> int:
     set_db_path(args.db)
 
     if args.run_queue:
-        queue_summary = process_pending_queue(db_path=args.db, trigger=args.trigger)
+        queue_cfg = load_crawl_config(args.config) if os.path.exists(args.config) else merge_crawl_config({})
+        queue_summary = process_pending_queue(db_path=args.db, trigger=args.trigger, config=queue_cfg)
         print(json.dumps(queue_summary, indent=2))
         return 1 if queue_summary.get("failed", 0) else 0
 
