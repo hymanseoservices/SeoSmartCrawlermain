@@ -28,6 +28,7 @@ from urllib.parse import (
     urlparse,
     urlunparse,
     unquote,
+    quote,
 )
 import pandas as pd
 import requests
@@ -738,32 +739,85 @@ def github_download_db(repo: str, branch: str, path: str, token: str) -> bytes:
         params={"ref": branch}, headers=_gh_headers(token, raw=True), timeout=180,
     )
     if resp.status_code == 404:
-        raise RuntimeError("Database file nahi mili (repo / branch / path check karein, ya crawler abhi tak chala hi nahi).")
+        raise FileNotFoundError("Database file nahi mili (repo / branch / path check karein, ya crawler abhi tak chala hi nahi).")
     resp.raise_for_status()
     return resp.content
 
 def github_upload_db(repo: str, branch: str, path: str, token: str, file_path: str) -> dict:
-    """SQLite snapshot ko GitHub data branch par upload/replace karta hai."""
+    """SQLite snapshot ko GitHub branch par Git Data API ke zariye create/update karta hai."""
     import base64
-    api_url = f"https://api.github.com/repos/{repo}/contents/{path.lstrip('/')}"
-    current = requests.get(api_url, params={"ref": branch}, headers=_gh_headers(token), timeout=60)
-    sha = None
-    if current.status_code == 200:
-        sha = current.json().get("sha")
-    elif current.status_code != 404:
-        current.raise_for_status()
     with open(file_path, "rb") as handle:
         encoded = base64.b64encode(handle.read()).decode("ascii")
-    payload = {
-        "message": "Queue update: upload local crawler SQLite database",
-        "content": encoded,
-        "branch": branch,
+    base_url = f"https://api.github.com/repos/{repo}/git"
+    headers = _gh_headers(token)
+    blob = requests.post(
+        f"{base_url}/blobs", headers=headers,
+        json={"content": encoded, "encoding": "base64"}, timeout=240,
+    )
+    blob.raise_for_status()
+    blob_sha = blob.json()["sha"]
+
+    ref_url = f"{base_url}/ref/heads/{quote(branch, safe='')}"
+    ref = requests.get(ref_url, headers=headers, timeout=60)
+    parent_sha = None
+    tree_payload = {"tree": [{
+        "path": path.lstrip("/"), "mode": "100644", "type": "blob", "sha": blob_sha,
+    }]}
+    if ref.status_code == 200:
+        parent_sha = ref.json()["object"]["sha"]
+        parent = requests.get(f"{base_url}/commits/{parent_sha}", headers=headers, timeout=60)
+        parent.raise_for_status()
+        tree_payload["base_tree"] = parent.json()["tree"]["sha"]
+    elif ref.status_code != 404:
+        ref.raise_for_status()
+
+    tree = requests.post(f"{base_url}/trees", headers=headers, json=tree_payload, timeout=60)
+    tree.raise_for_status()
+    commit_payload = {
+        "message": "Queue update: sync crawler SQLite database",
+        "tree": tree.json()["sha"],
+        "parents": [parent_sha] if parent_sha else [],
     }
-    if sha:
-        payload["sha"] = sha
-    response = requests.put(api_url, headers=_gh_headers(token), json=payload, timeout=240)
+    commit = requests.post(f"{base_url}/commits", headers=headers, json=commit_payload, timeout=60)
+    commit.raise_for_status()
+    commit_sha = commit.json()["sha"]
+    if parent_sha:
+        response = requests.patch(
+            f"{base_url}/refs/heads/{quote(branch, safe='')}",
+            headers=headers, json={"sha": commit_sha}, timeout=60,
+        )
+    else:
+        response = requests.post(
+            f"{base_url}/refs", headers=headers,
+            json={"ref": f"refs/heads/{branch}", "sha": commit_sha}, timeout=60,
+        )
     response.raise_for_status()
-    return response.json()
+    return commit.json()
+
+
+def github_sync_db(repo: str, branch: str, path: str, token: str) -> bool:
+    """Replace the local crawler database with the latest valid GitHub snapshot."""
+    blob = github_download_db(repo, branch, path, token)
+    if not blob.startswith(b"SQLite format 3"):
+        raise RuntimeError("Download hui file valid SQLite database nahi hai.")
+    db_dir = os.path.dirname(os.path.abspath(HISTORY_DB))
+    os.makedirs(db_dir, exist_ok=True)
+    temp_path = HISTORY_DB + ".sync"
+    try:
+        with open(temp_path, "wb") as handle:
+            handle.write(blob)
+        with sqlite3.connect(temp_path) as conn:
+            check = conn.execute("PRAGMA quick_check").fetchone()[0]
+            if check != "ok":
+                raise RuntimeError(f"Downloaded SQLite database check failed: {check}")
+        if os.path.exists(HISTORY_DB):
+            os.replace(HISTORY_DB, HISTORY_DB + ".bak")
+        os.replace(temp_path, HISTORY_DB)
+        init_crawler_db()
+    finally:
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
+    return True
 
 
 def github_dispatch_workflow(repo: str, workflow_file: str, ref: str, inputs: dict, token: str) -> None:
@@ -2911,9 +2965,52 @@ elif page == "📋 Crawl Queue":
         unsafe_allow_html=True,
     )
     init_crawler_db()
+    rcfg = load_repo_config()
+    queue_data_repo = rcfg["data_repo"].strip() or "hymanseoservices/SeoSmartCrawlermain"
+    queue_workflow_repo = rcfg["code_repo"].strip() or "hymanseoservices/SeoSmartCrawlermain"
+    queue_token = _secret("GITHUB_TOKEN")
+
+    with st.container(border=True):
+        st.markdown("### 🔗 GitHub connection")
+        queue_token_input = st.text_input(
+            "GitHub token (Contents: read/write + Actions: write)",
+            type="password",
+            value="",
+            placeholder="Set GITHUB_TOKEN in Streamlit secrets, or enter it here",
+            key="crawl_queue_github_token",
+        )
+        queue_token = queue_token_input.strip() or queue_token
+        st.caption(
+            f"Database: `{queue_data_repo}@{rcfg['data_branch']}` • "
+            f"Workflow: `{queue_workflow_repo}/{rcfg['workflow_file']}`"
+        )
+        if queue_data_repo != queue_workflow_repo:
+            st.caption("Alag data repo use karne par workflow repository mein `DATA_REPO_TOKEN` Actions secret bhi set karein.")
+
+    if queue_token:
+        bootstrap_key = f"crawl_queue_bootstrap_synced:{queue_data_repo}:{rcfg['data_branch']}"
+        if not st.session_state.get(bootstrap_key):
+            local_counts = db_counts()
+            local_has_data = (
+                bool(local_counts.get("runs"))
+                or any(counts.get("total", 0) for table, counts in local_counts.items() if isinstance(counts, dict))
+                or not load_queue_df().empty
+            )
+            if not local_has_data:
+                try:
+                    github_sync_db(
+                        queue_data_repo, rcfg["data_branch"], rcfg["db_path_in_repo"], queue_token
+                    )
+                    st.session_state.scan_history = load_persistent_history()
+                except FileNotFoundError:
+                    pass
+                except Exception as exc:
+                    st.warning(f"GitHub database sync failed: {str(exc)[:300]}")
+            st.session_state[bootstrap_key] = True
 
     with st.container(border=True):
         st.markdown("### ➕ Add URLs to queue")
+        st.caption("Email filtering/verification supplied sites ke pehle se database mein saved emails ko check karta hai; Combined mode naya crawl karke har stage chalata hai.")
         with st.form("crawl_queue_add_form", clear_on_submit=True):
             queue_urls_text = st.text_area(
                 "Website / category URLs — one URL per line",
@@ -2922,16 +3019,19 @@ elif page == "📋 Crawl Queue":
             )
             q1, q2, q3 = st.columns(3)
             queue_job_type = q1.selectbox(
-                "Job Type", ["category", "site_emails"],
-                format_func=lambda v: "Category → Articles + Backlinks" if v == "category" else "Website → Email Extraction",
+                "Job Type",
+                ["backlinks_only", "emails_only", "email_filter", "combined"],
+                format_func=lambda value: {
+                    "backlinks_only": "Backlinks only (Category articles)",
+                    "emails_only": "Email extraction only",
+                    "email_filter": "Email filtering / verification",
+                    "combined": "Combined: backlinks → unique domains → emails → filtering",
+                }[value],
+                key="crawl_queue_job_type",
             )
-            queue_email_mode = q2.selectbox(
-                "Email Mode", ["Auto", "Manual"],
-                help="Auto: category job ke baad email extraction bhi karega. Manual: category/backlink crawl karega, automatic email extraction skip hogi. site_emails job hamesha email scan karta hai.",
-            )
-            queue_page_from = q3.number_input("Page From", min_value=1, max_value=10000, value=1, step=1)
-            queue_page_to = st.number_input("Page To", min_value=1, max_value=10000, value=3, step=1)
-            queue_submit = st.form_submit_button("➕ Add URLs to SQLite Queue", type="primary", use_container_width=True)
+            queue_page_from = q2.number_input("Category page from", min_value=1, max_value=10000, value=1, step=1)
+            queue_page_to = q3.number_input("Category page to", min_value=1, max_value=10000, value=3, step=1)
+            queue_submit = st.form_submit_button("➕ Add URLs", type="primary", use_container_width=True)
             if queue_submit:
                 if not queue_urls_text.strip():
                     st.error("Kam az kam ek URL enter karein.")
@@ -2942,16 +3042,74 @@ elif page == "📋 Crawl Queue":
                         added_ids = enqueue_urls(
                             queue_urls_text,
                             job_type=queue_job_type,
-                            extract_emails=queue_email_mode,
+                            extract_emails="Manual",
                             page_from=int(queue_page_from),
                             page_to=int(queue_page_to),
                         )
                         if added_ids:
+                            st.session_state["crawl_queue_unsynced"] = True
+                            added_rows = load_queue_df()
+                            added_rows = added_rows[added_rows["id"].isin(added_ids)]
+                            st.session_state.setdefault("crawl_queue_unsynced_items", []).extend(
+                                added_rows.to_dict("records")
+                            )
                             st.success(f"✅ {len(added_ids)} URL(s) queue mein add ho gaye. Queue IDs: {added_ids[0]}–{added_ids[-1]}")
                         else:
                             st.warning("Koi valid HTTP/HTTPS URL nahi mila. URLs check karein.")
                     except Exception as exc:
                         st.error(f"Queue add failed: {str(exc)[:300]}")
+
+    with st.container(border=True):
+        st.markdown("### 🚀 Start Workflow")
+        st.caption("Local SQLite snapshot `crawler-data` branch par sync hoga, phir GitHub Actions foran dispatch hoga.")
+        if st.button("🚀 Start Workflow", type="primary", use_container_width=True, key="crawl_queue_start_workflow"):
+            if not queue_token:
+                st.error("GitHub token required hai. Streamlit secrets mein `GITHUB_TOKEN` set karein.")
+            elif not queue_workflow_repo:
+                st.error("Workflow repository configured nahi hai.")
+            else:
+                try:
+                    active_runs = github_latest_runs(queue_workflow_repo, rcfg["workflow_file"], queue_token, limit=20)
+                    if not active_runs.empty and active_runs["Status"].isin(["queued", "in_progress"]).any():
+                        raise RuntimeError("Workflow pehle se queued/running hai. Uske complete hone ke baad dobara try karein.")
+                    remote_synced = False
+                    try:
+                        github_sync_db(
+                            queue_data_repo, rcfg["data_branch"], rcfg["db_path_in_repo"], queue_token
+                        )
+                        st.session_state.scan_history = load_persistent_history()
+                        remote_synced = True
+                    except FileNotFoundError:
+                        pass
+                    if remote_synced:
+                        for item in st.session_state.get("crawl_queue_unsynced_items", []):
+                            enqueue_urls(
+                                [item["url"]],
+                                job_type=item["job_type"],
+                                extract_emails=item["extract_emails"],
+                                page_from=int(item.get("page_from") or 1),
+                                page_to=int(item.get("page_to") or 3),
+                            )
+                    snapshot = os.path.join(tempfile.mkdtemp(), "crawler_queue_snapshot.sqlite3")
+                    make_db_snapshot(snapshot)
+                    with st.spinner("Queue database GitHub par sync ho raha hai..."):
+                        github_upload_db(
+                            queue_data_repo, rcfg["data_branch"], rcfg["db_path_in_repo"],
+                            queue_token, snapshot,
+                        )
+                    st.session_state["crawl_queue_unsynced"] = False
+                    st.session_state["crawl_queue_unsynced_items"] = []
+                    with st.spinner("GitHub Actions workflow dispatch ho raha hai..."):
+                        github_dispatch_workflow(
+                            queue_workflow_repo,
+                            rcfg["workflow_file"],
+                            rcfg["code_ref"],
+                            {"data_repo": queue_data_repo},
+                            queue_token,
+                        )
+                    st.success("✅ Database sync ho gaya aur workflow start ho gaya. Status refresh karte rahein.")
+                except Exception as exc:
+                    st.error(f"Workflow start failed: {str(exc)[:350]}")
 
     queue_df = load_queue_df()
     if queue_df.empty:
@@ -2977,13 +3135,26 @@ elif page == "📋 Crawl Queue":
                 filtered_queue.astype(str).apply(lambda row: queue_search in " ".join(row).lower(), axis=1)
             ]
         if st.button("🔄 Refresh queue status", use_container_width=True, key="queue_refresh"):
-            st.rerun()
+            if not queue_token:
+                st.error("GitHub token required hai, taake latest database status sync kiya ja sake.")
+            elif st.session_state.get("crawl_queue_unsynced"):
+                st.warning("Local queue changes abhi sync nahi hue. Pehle Start Workflow karein.")
+            else:
+                try:
+                    with st.spinner("GitHub se latest queue status load ho raha hai..."):
+                        github_sync_db(
+                            queue_data_repo, rcfg["data_branch"], rcfg["db_path_in_repo"], queue_token
+                        )
+                        st.session_state.scan_history = load_persistent_history()
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"Queue refresh failed: {str(exc)[:300]}")
         st.dataframe(filtered_queue, use_container_width=True, hide_index=True)
         render_export_buttons(
             filtered_queue, "crawl_queue", "Crawl Queue",
             key_prefix="crawl_queue_export", show_copy_box=False,
         )
-        st.caption("Note: Refresh ke baad GitHub Actions se synced SQLite database ke latest status nazar aayenge. Queue process karne ke liye ☁️ Backup & Repo se workflow trigger karein.")
+        st.caption("Status `Pending`, `Running`, `Completed`, ya `Failed` aur backlinks/domains/emails counts SQLite mein persist hote hain. Refresh queue status GitHub par saved database se update karta hai.")
 
 # =========================================================
 # 24. PAGE: CRAWL DATABASE (GitHub Actions ka data — New / Old, filter, export)

@@ -50,8 +50,8 @@ VERSION = "23.1"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SMTP_CONFIG_FILE = os.path.join(BASE_DIR, "smtp_config.json")
-# CRAWLER_DB_PATH env var se database path badla ja sakta hai (GitHub Actions); default pehle jaisa hi.
-HISTORY_DB = os.environ.get("CRAWLER_DB_PATH") or os.path.join(BASE_DIR, "seo_smart_crawler_history.sqlite3")
+# CRAWLER_DB_PATH env var se database path badla ja sakta hai (GitHub Actions).
+HISTORY_DB = os.environ.get("CRAWLER_DB_PATH") or os.path.join(BASE_DIR, "data", "crawler.sqlite3")
 
 def load_smtp_config() -> dict:
     default_cfg = {
@@ -2836,6 +2836,7 @@ def fast_fetch_soup(url, use_browser=False):
 # 16. SCAN HISTORY DATABASE (UI-independent part)
 # =========================================================
 def init_history_db():
+    os.makedirs(os.path.dirname(os.path.abspath(HISTORY_DB)), exist_ok=True)
     with sqlite3.connect(HISTORY_DB) as conn:
         conn.execute("""CREATE TABLE IF NOT EXISTS scan_history (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -3152,6 +3153,8 @@ CREATE TABLE IF NOT EXISTS emails (
     confidence TEXT DEFAULT '',
     method TEXT DEFAULT '',
     found_on TEXT DEFAULT '',
+    verification_status TEXT NOT NULL DEFAULT 'Pending',
+    verification_note TEXT DEFAULT '',
     first_seen TEXT NOT NULL,
     last_seen TEXT NOT NULL,
     first_run_id INTEGER,
@@ -3183,12 +3186,21 @@ def init_crawler_db(db_path=None):
                 backlinks_found INTEGER DEFAULT 0,
                 unique_domains INTEGER DEFAULT 0,
                 emails_found INTEGER DEFAULT 0,
+                emails_filtered INTEGER DEFAULT 0,
                 error_note TEXT DEFAULT '',
                 added_at TEXT NOT NULL,
                 started_at TEXT DEFAULT '',
                 finished_at TEXT DEFAULT ''
             )
         """)
+        email_columns = {row["name"] for row in c.execute("PRAGMA table_info(emails)").fetchall()}
+        if "verification_status" not in email_columns:
+            c.execute("ALTER TABLE emails ADD COLUMN verification_status TEXT NOT NULL DEFAULT 'Pending'")
+        if "verification_note" not in email_columns:
+            c.execute("ALTER TABLE emails ADD COLUMN verification_note TEXT DEFAULT ''")
+        queue_columns = {row["name"] for row in c.execute("PRAGMA table_info(crawl_queue)").fetchall()}
+        if "emails_filtered" not in queue_columns:
+            c.execute("ALTER TABLE crawl_queue ADD COLUMN emails_filtered INTEGER DEFAULT 0")
         c.execute("CREATE INDEX IF NOT EXISTS idx_crawl_queue_status ON crawl_queue(status, id)")
         for table in CRAWL_TABLES:
             c.execute(f"CREATE VIEW IF NOT EXISTS {table}_new AS SELECT * FROM {table} WHERE status = 'new'")
@@ -3205,8 +3217,10 @@ def enqueue_urls(urls, job_type="category", extract_emails="Auto", page_from=1, 
         if url and url not in seen:
             normalized.append(url)
             seen.add(url)
-    if job_type not in ("category", "site_emails"):
-        raise ValueError("job_type must be 'category' or 'site_emails'")
+    if job_type not in (
+        "category", "site_emails", "backlinks_only", "emails_only", "email_filter", "combined",
+    ):
+        raise ValueError("Unsupported crawl queue job_type")
     email_mode = str(extract_emails or "Auto").strip().title()
     if email_mode not in ("Auto", "Manual"):
         email_mode = "Auto"
@@ -3251,6 +3265,7 @@ def update_queue_item(queue_id, status=None, stats=None, error_note=None, db_pat
         ("backlinks_found", "backlinks_found"),
         ("unique_domains", "unique_domains"),
         ("emails_found", "emails_found"),
+        ("emails_filtered", "emails_filtered"),
     ):
         if stat_key in stats:
             fields.append(f"{col}=?")
@@ -3262,6 +3277,44 @@ def update_queue_item(queue_id, status=None, stats=None, error_note=None, db_pat
         values.append(int(queue_id))
         with db_session(db_path) as conn:
             conn.execute(f"UPDATE crawl_queue SET {', '.join(fields)} WHERE id=?", values)
+
+
+def filter_emails_for_urls(urls, db_path=None, log=None):
+    """Verify stored emails for the supplied sites and persist each result."""
+    init_crawler_db(db_path)
+    roots = sorted({
+        get_root_domain(ensure_url(url) or url)
+        for url in (urls.splitlines() if isinstance(urls, str) else list(urls or []))
+        if get_root_domain(ensure_url(url) or url)
+    })
+    if not roots:
+        return {"emails_found": 0, "emails_filtered": 0}
+    placeholders = ",".join("?" for _ in roots)
+    with db_session(db_path) as conn:
+        rows = conn.execute(
+            f"SELECT id, email FROM emails WHERE root_domain IN ({placeholders})",
+            roots,
+        ).fetchall()
+    result_rows = []
+    for row in rows:
+        email = str(row["email"] or "").strip().lower()
+        valid_format = v21_is_valid(email)
+        deliverable = valid_format and v21_domain_deliverable(email.rsplit("@", 1)[-1])
+        status = "Verified" if deliverable else "Filtered"
+        note = "Valid address and mail domain" if deliverable else (
+            "Invalid email format" if not valid_format else "Mail domain has no usable DNS record"
+        )
+        result_rows.append((status, note, int(row["id"])))
+    if result_rows:
+        with db_session(db_path) as conn:
+            conn.executemany(
+                "UPDATE emails SET verification_status=?, verification_note=? WHERE id=?",
+                result_rows,
+            )
+    verified = sum(status == "Verified" for status, _, _ in result_rows)
+    if log:
+        log(f"[Email filter] {verified}/{len(result_rows)} stored emails verified")
+    return {"emails_found": len(result_rows), "emails_filtered": verified}
 
 
 def process_pending_queue(db_path=None, trigger="queue", log=None):
@@ -3279,7 +3332,8 @@ def process_pending_queue(db_path=None, trigger="queue", log=None):
         update_queue_item(qid, status="Running", error_note="", db_path=db_path)
         log(f"[Queue #{qid}] Running {item['job_type']}: {item['url']}")
         try:
-            if item["job_type"] == "category":
+            job_type = item["job_type"]
+            if job_type in ("category", "backlinks_only", "combined"):
                 cfg = merge_crawl_config({
                     "category_jobs": [{
                         "url": item["url"],
@@ -3287,9 +3341,23 @@ def process_pending_queue(db_path=None, trigger="queue", log=None):
                         "page_to": int(item.get("page_to") or 3),
                     }],
                     "extra_site_urls": [],
-                    "extract_emails": str(item.get("extract_emails", "Auto")).lower() == "auto",
+                    "extract_emails": (
+                        job_type == "combined"
+                        or (job_type == "category" and str(item.get("extract_emails", "Auto")).lower() == "auto")
+                    ),
                 })
-            else:
+                stats = run_crawl(cfg, trigger=f"{trigger}:{job_type}", db_path=db_path, log=log)
+                if job_type == "combined" and stats.get("run_id"):
+                    with db_session(db_path) as conn:
+                        roots = [
+                            row["root_domain"] for row in conn.execute(
+                                "SELECT root_domain FROM domains WHERE last_run_id=? AND filter_status='kept'",
+                                (stats["run_id"],),
+                            ).fetchall()
+                        ]
+                    filtered = filter_emails_for_urls(roots, db_path=db_path, log=log)
+                    stats.update(filtered)
+            elif job_type in ("site_emails", "emails_only"):
                 # site_emails job ka maqsad hi email extraction hai, is liye scan enabled rahega.
                 cfg = merge_crawl_config({
                     "category_jobs": [],
@@ -3297,7 +3365,12 @@ def process_pending_queue(db_path=None, trigger="queue", log=None):
                     "extract_emails": True,
                     "max_sites_per_run": 1,
                 })
-            stats = run_crawl(cfg, trigger=f"{trigger}:{item['job_type']}", db_path=db_path, log=log)
+                stats = run_crawl(cfg, trigger=f"{trigger}:{job_type}", db_path=db_path, log=log)
+                stats.update(filter_emails_for_urls([item["url"]], db_path=db_path, log=log))
+            elif job_type == "email_filter":
+                stats = filter_emails_for_urls([item["url"]], db_path=db_path, log=log)
+            else:
+                raise ValueError(f"Unsupported crawl queue job_type: {job_type}")
             final_status = "Failed" if stats.get("status") == "failed" else "Completed"
             note = " | ".join(stats.get("notes", []) or [])
             update_queue_item(qid, status=final_status, stats=stats, error_note=note, db_path=db_path)
@@ -3865,33 +3938,6 @@ def run_crawl(config=None, trigger="manual", db_path=None, log=None) -> dict:
     return stats
 
 
-def _summary_markdown(stats, storage) -> str:
-    lines = [
-        f"## SEO Smart Crawler — run #{stats.get('run_id')} ({stats.get('status')})",
-        "",
-        "| Metric | New | Total this run |", "|---|---|---|",
-        f"| Articles | {stats.get('articles_new', 0)} | {stats.get('articles_found', 0)} |",
-        f"| Backlinks | {stats.get('backlinks_new', 0)} | {stats.get('backlinks_found', 0)} |",
-        f"| Domains (new) | {stats.get('domains_new', 0)} | — |",
-        f"| Sites scanned | {stats.get('sites_scanned', 0)} | — |",
-        f"| Emails | {stats.get('emails_new', 0)} | {stats.get('emails_found', 0)} |",
-        "", f"Database: **{storage['size_mb']} MB** of {storage['threshold_mb']} MB threshold "
-            f"({storage['percent_used']}%)" + (" — ⚠️ threshold crossed" if storage["over_threshold"] else ""),
-    ]
-    if stats.get("notes"):
-        lines += ["", "Notes:"] + [f"- {n}" for n in stats["notes"][:10]]
-    return "\n".join(lines) + "\n"
-
-
-def _write_github_output(values: dict):
-    path = os.environ.get("GITHUB_OUTPUT")
-    if not path:
-        return
-    with open(path, "a", encoding="utf-8") as f:
-        for k, v in values.items():
-            f.write(f"{k}={str(v).lower() if isinstance(v, bool) else v}\n")
-
-
 def main(argv=None) -> int:
     import argparse
     ap = argparse.ArgumentParser(description="SEO Smart Crawler — headless runner (no Streamlit needed)")
@@ -3899,18 +3945,9 @@ def main(argv=None) -> int:
     ap.add_argument("--db", default=os.environ.get("CRAWLER_DB_PATH"), help="SQLite database path")
     ap.add_argument("--trigger", default="manual", help="schedule | workflow_dispatch | manual")
     ap.add_argument("--max-runtime", type=float, help="Override max_runtime_minutes")
-    ap.add_argument("--storage-report", action="store_true", help="Sirf database size check karo (crawl nahi)")
     ap.add_argument("--run-queue", action="store_true", help="SQLite crawl_queue ke Pending URLs serially process karo")
-    ap.add_argument("--threshold-mb", default=os.environ.get("STORAGE_THRESHOLD_MB", "80"))
     args = ap.parse_args(argv)
     set_db_path(args.db)
-
-    threshold_mb = safe_storage_threshold(args.threshold_mb)
-    if args.storage_report:
-        rep = storage_report(threshold_mb=threshold_mb)
-        print(json.dumps(rep, indent=2))
-        _write_github_output({"size_mb": rep["size_mb"], "over_threshold": rep["over_threshold"]})
-        return 0
 
     if args.run_queue:
         queue_summary = process_pending_queue(db_path=args.db, trigger=args.trigger)
@@ -3923,13 +3960,6 @@ def main(argv=None) -> int:
     if args.max_runtime:
         cfg["max_runtime_minutes"] = args.max_runtime
     stats = run_crawl(cfg, trigger=args.trigger)
-    rep = storage_report(threshold_mb=threshold_mb)
-    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-    if summary_path:
-        with open(summary_path, "a", encoding="utf-8") as f:
-            f.write(_summary_markdown(stats, rep))
-    _write_github_output({"run_status": stats["status"], "size_mb": rep["size_mb"],
-                          "over_threshold": rep["over_threshold"], "run_id": stats["run_id"]})
     return 1 if stats["status"] == "failed" else 0
 
 
