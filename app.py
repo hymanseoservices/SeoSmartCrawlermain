@@ -14,6 +14,7 @@ import smtplib
 import sqlite3
 import os
 import time
+import uuid
 import unicodedata
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -95,6 +96,8 @@ from crawler_core import (
     load_runs_df,
     load_site_records_df,
     load_queue_df,
+    assign_pending_queue_batch,
+    delete_crawl_queue_items,
     enqueue_urls,
     load_smtp_config,
     parse_domain_list,
@@ -3090,6 +3093,10 @@ elif page == "📋 Crawl Queue":
                                 page_from=int(item.get("page_from") or 1),
                                 page_to=int(item.get("page_to") or 3),
                             )
+                    batch_id = datetime.utcnow().strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:8]
+                    queued_count = assign_pending_queue_batch(batch_id)
+                    if not queued_count:
+                        raise RuntimeError("Queue mein koi Pending job nahi hai.")
                     snapshot = os.path.join(tempfile.mkdtemp(), "crawler_queue_snapshot.sqlite3")
                     make_db_snapshot(snapshot)
                     with st.spinner("Queue database GitHub par sync ho raha hai..."):
@@ -3107,7 +3114,10 @@ elif page == "📋 Crawl Queue":
                             {"data_repo": queue_data_repo},
                             queue_token,
                         )
-                    st.success("✅ Database sync ho gaya aur workflow start ho gaya. Status refresh karte rahein.")
+                    st.success(
+                        f"✅ Workflow batch `{batch_id}` start ho gaya ({queued_count} queued job(s)). "
+                        "Is batch ka status neeche filter kar sakte hain."
+                    )
                 except Exception as exc:
                     st.error(f"Workflow start failed: {str(exc)[:350]}")
 
@@ -3115,9 +3125,30 @@ elif page == "📋 Crawl Queue":
     if queue_df.empty:
         st.info("Queue abhi khali hai. Upar URLs add karein.")
     else:
+        _batch_ids = sorted(
+            {str(value) for value in queue_df["batch_id"].fillna("") if str(value).strip()},
+            reverse=True,
+        )
+        _batch_filter_options = ["Latest workflow", "All workflows", "Unassigned / historical"] + _batch_ids
+        _selected_batch = st.selectbox(
+            "Workflow batch",
+            _batch_filter_options,
+            key="crawl_queue_batch_filter",
+        )
+        if _selected_batch == "All workflows":
+            _visible_queue = queue_df.copy()
+        elif _selected_batch == "Unassigned / historical":
+            _visible_queue = queue_df[queue_df["batch_id"].fillna("").astype(str).str.strip() == ""].copy()
+        else:
+            _batch_id = _batch_ids[0] if _selected_batch == "Latest workflow" and _batch_ids else _selected_batch
+            _visible_queue = queue_df[queue_df["batch_id"].fillna("").astype(str) == _batch_id].copy()
+            if not _batch_ids:
+                _visible_queue = queue_df[queue_df["batch_id"].fillna("").astype(str).str.strip() == ""].copy()
         st.markdown("### 📊 Live queue status")
+        if _selected_batch == "Latest workflow" and _batch_ids:
+            st.caption(f"Showing only workflow batch `{_batch_ids[0]}`. Select All workflows to see history.")
         qm1, qm2, qm3, qm4 = st.columns(4)
-        qstatus = queue_df["status"].astype(str)
+        qstatus = _visible_queue["status"].astype(str)
         qm1.metric("⏳ Pending", int((qstatus == "Pending").sum()))
         qm2.metric("🔄 Running", int((qstatus == "Running").sum()))
         qm3.metric("✅ Completed", int((qstatus == "Completed").sum()))
@@ -3129,7 +3160,7 @@ elif page == "📋 Crawl Queue":
             default=["Pending", "Running", "Completed", "Failed"], key="queue_status_filter",
         )
         queue_search = qf2.text_input("Search URL / error", key="queue_search").strip().lower()
-        filtered_queue = queue_df[queue_df["status"].isin(queue_status_filter)].copy()
+        filtered_queue = _visible_queue[_visible_queue["status"].isin(queue_status_filter)].copy()
         if queue_search:
             filtered_queue = filtered_queue[
                 filtered_queue.astype(str).apply(lambda row: queue_search in " ".join(row).lower(), axis=1)
@@ -3155,6 +3186,47 @@ elif page == "📋 Crawl Queue":
             key_prefix="crawl_queue_export", show_copy_box=False,
         )
         st.caption("Status `Pending`, `Running`, `Completed`, ya `Failed` aur backlinks/domains/emails counts SQLite mein persist hote hain. Refresh queue status GitHub par saved database se update karta hai.")
+
+        with st.expander("🧹 Clear old queue status", expanded=False):
+            st.caption(
+                "Selected Completed/Failed rows are deleted across all batches. Pending/Running jobs and saved Crawl Database results remain unchanged."
+            )
+            _clear_statuses = st.multiselect(
+                "Delete queue rows with status",
+                ["Completed", "Failed"],
+                key="crawl_queue_clear_statuses",
+            )
+            _confirm_clear = st.checkbox(
+                "I confirm queue-history deletion (Crawl Database results are retained).",
+                key="crawl_queue_clear_confirm",
+            )
+            if st.button("🗑️ Delete selected queue history", key="crawl_queue_clear_button"):
+                if not queue_token:
+                    st.error("GitHub token required hai, taake remote queue database bhi update ho.")
+                elif not _clear_statuses:
+                    st.warning("Delete karne ke liye Completed ya Failed status select karein.")
+                elif not _confirm_clear:
+                    st.warning("Deletion se pehle confirmation checkbox select karein.")
+                elif st.session_state.get("crawl_queue_unsynced"):
+                    st.warning("Local queue changes abhi sync nahi hue. Pehle workflow start/sync karein.")
+                else:
+                    try:
+                        with st.spinner("Latest queue database sync ho raha hai..."):
+                            github_sync_db(
+                                queue_data_repo, rcfg["data_branch"], rcfg["db_path_in_repo"], queue_token
+                            )
+                        _deleted = delete_crawl_queue_items(_clear_statuses)
+                        _snapshot = os.path.join(tempfile.mkdtemp(), "crawler_queue_cleanup.sqlite3")
+                        make_db_snapshot(_snapshot)
+                        with st.spinner("Queue cleanup GitHub par save ho raha hai..."):
+                            github_upload_db(
+                                queue_data_repo, rcfg["data_branch"], rcfg["db_path_in_repo"],
+                                queue_token, _snapshot,
+                            )
+                        st.success(f"{_deleted} completed/failed queue row(s) deleted. Crawl Database data retained.")
+                        st.rerun()
+                    except Exception as exc:
+                        st.error(f"Queue history cleanup failed: {str(exc)[:300]}")
 
 # =========================================================
 # 24. PAGE: CRAWL DATABASE (GitHub Actions ka data — New / Old, filter, export)
