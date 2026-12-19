@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+# Secrets / local state — kabhi commit na karein
+smtp_config.json
+repo_config.json
+domain_blacklist.json
+.streamlit/secrets.toml
+# Database workflow ke `crawler-data` branch par rehta hai, main branch par nahi
+data/
+*.sqlite3
+*.sqlite3.bak

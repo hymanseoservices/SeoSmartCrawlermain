@@ -1,0 +1,6 @@
+# Streamlit dashboard (app.py)
+-r requirements-crawler.txt
+streamlit>=1.40
+# Optional — sirf manual Google Drive backup ke liye:
+google-api-python-client>=2.100
+google-auth>=2.23

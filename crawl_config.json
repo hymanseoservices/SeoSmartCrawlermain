@@ -1,0 +1,35 @@
+{
+  "category_jobs": [
+    {
+      "name": "Example category (apni category URL se badlein)",
+      "url": "https://example.com/category/technology/",
+      "page_from": 1,
+      "page_to": 3
+    }
+  ],
+  "extra_site_urls": [],
+  "max_pages_per_category": 3,
+  "article_limit": 300,
+  "delay": 0.5,
+  "use_browser": false,
+  "backlink_workers": 6,
+  "rescan_known_articles": false,
+  "extract_emails": true,
+  "email_delay": 1.0,
+  "email_max_pages": 25,
+  "email_workers": 3,
+  "email_deep_scan": true,
+  "rescan_sites_after_days": 30,
+  "max_sites_per_run": 300,
+  "max_runtime_minutes": 300,
+  "domain_filter": {
+    "include": [],
+    "exclude": [],
+    "tlds": [],
+    "tld_mode": "off",
+    "junk_groups": "all",
+    "use_saved_blacklist": true,
+    "blacklist": [],
+    "protect_com_pk": true
+  }
+}
