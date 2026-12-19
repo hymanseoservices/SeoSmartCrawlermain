@@ -8,6 +8,7 @@ Isay GitHub Actions mein UI ke bina chalaya ja sakta hai:
 """
 import io
 import json
+import random
 import re
 import ipaddress
 import socket
@@ -97,6 +98,7 @@ def save_domain_blacklist(domains) -> None:
 # =========================================================
 DEFAULT_DELAY = 0.5
 DEFAULT_TIMEOUT = 20
+DEFAULT_EMAIL_MAX_PAGES = 25
 
 SOCIAL_DOMAINS = {
     "instagram.com", "facebook.com", "twitter.com", "x.com", "linkedin.com",
@@ -3790,7 +3792,7 @@ DEFAULT_CRAWL_CONFIG = {
     "rescan_known_articles": False,   # False = jo articles pehle crawl ho chuke unhein skip karo
     "extract_emails": True,
     "email_delay": 1.0,
-    "email_max_pages": 25,
+    "email_max_pages": DEFAULT_EMAIL_MAX_PAGES,
     "email_workers": 3,
     "email_deep_scan": True,
     "rescan_sites_after_days": 30,    # 0 = har run mein dobara scan
@@ -3840,6 +3842,46 @@ def build_domain_filter_cfg(spec=None) -> dict:
         "junk": junk, "blacklist": blacklist, "protect_tlds": protect,
         "active": bool(blacklist or include or exclude or junk or (tlds and tld_mode != "off")),
     }
+
+
+def _email_scan_error_is_retryable(scan) -> bool:
+    errors = scan.get("errors", []) if isinstance(scan, dict) else []
+    if not errors:
+        return False
+    permanent_or_blocked = re.compile(r"\bHTTP\s+(?:401|403|404|410|429)\b|challenge|forbidden|rate.?limit", re.I)
+    transient = re.compile(
+        r"\bHTTP\s+5\d\d\b|timed?\s*out|timeout|connection|temporar|name resolution|dns",
+        re.I,
+    )
+    if any(permanent_or_blocked.search(str(error)) for error in errors):
+        return False
+    return any(transient.search(str(error)) for error in errors)
+
+
+def scan_email_site_with_retry(
+    website,
+    delay=1.0,
+    use_browser=False,
+    max_pages=25,
+    use_contact_pages=True,
+    proxy_url="",
+    log=None,
+):
+    """Retry one site once after a 5–10s pause only for transient scan failures."""
+    log = log or (lambda message: None)
+    scan = v21_scan_site(
+        website, delay=delay, use_browser=use_browser, max_pages=max_pages,
+        use_contact_pages=use_contact_pages, proxy_url=proxy_url,
+    )
+    if not _email_scan_error_is_retryable(scan):
+        return scan
+    wait_seconds = random.uniform(5, 10)
+    log(f"[Emails] transient failure for {website}; retrying this site in {wait_seconds:.1f}s")
+    time.sleep(wait_seconds)
+    return v21_scan_site(
+        website, delay=delay, use_browser=use_browser, max_pages=max_pages,
+        use_contact_pages=use_contact_pages, proxy_url=proxy_url,
+    )
 
 
 def run_crawl(config=None, trigger="manual", db_path=None, log=None, batch_id="") -> dict:
@@ -3969,9 +4011,12 @@ def run_crawl(config=None, trigger="manual", db_path=None, log=None, batch_id=""
             n_workers = 1 if use_browser else max(1, int(cfg["email_workers"]))
 
             def _job(site):
-                scan = v21_scan_site(site, delay=email_delay, use_browser=use_browser,
-                                     max_pages=int(cfg["email_max_pages"]),
-                                     use_contact_pages=bool(cfg["email_deep_scan"]), proxy_url=proxy_url)
+                scan = scan_email_site_with_retry(
+                    site, delay=email_delay, use_browser=use_browser,
+                    max_pages=int(cfg["email_max_pages"]),
+                    use_contact_pages=bool(cfg["email_deep_scan"]),
+                    proxy_url=proxy_url, log=log,
+                )
                 return site, scan, v21_build_record(site, scan, backlink_map.get(site))
 
             chunk = max(1, n_workers * 3)

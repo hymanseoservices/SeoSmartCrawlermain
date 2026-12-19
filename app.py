@@ -54,6 +54,7 @@ from crawler_core import (
     COMMON_TLD_CHOICES,
     CRAWL_TABLES,
     DEFAULT_DELAY,
+    DEFAULT_EMAIL_MAX_PAGES,
     EMAIL_FORMAT_REGEX,
     HISTORY_DB,
     JUNK_DOMAIN_GROUPS,
@@ -1659,7 +1660,7 @@ elif page == "📧 Email Extraction":
         with o1:
             scan_contacts = st.checkbox("Deep scan (Contact / Terms / Privacy / About / Advertise)", value=True)
         with o2:
-            max_pages_site = st.number_input("Max pages per website", 5, 80, 25)
+            max_pages_site = st.number_input("Max pages per website", 5, 80, DEFAULT_EMAIL_MAX_PAGES)
         with o3:
             workers = st.number_input("Sites ek saath (slow & safe = 2 se 3)", 1, 10, 3, disabled=use_browser)
         dedupe_root = st.checkbox("Ek root domain ko sirf ek dafa scan karo", value=True)
@@ -2948,6 +2949,22 @@ elif page == "⚙️ Settings":
             st.success("✅ Sender SMTP settings saved! Ab har report mein sirf customer ki email daal kar send karein.")
 
     with st.container(border=True):
+        st.markdown("### 🔐 GitHub Actions token")
+        if _secret("GITHUB_TOKEN"):
+            st.success("GitHub token Streamlit Secrets/environment se configured hai. Queue aur repo pages ise automatically use karenge.")
+        else:
+            st.warning("GitHub token abhi configured nahi hai; queue page har refresh par token nahi maangega.")
+            st.markdown(
+                "Streamlit Community Cloud mein **Manage app → Settings → Secrets** khol kar ye value ek baar add karein. "
+                "Ye deployment secret refreshes aur app reruns ke baad persistent rahega:"
+            )
+            st.code('GITHUB_TOKEN = "YOUR_FINE_GRAINED_GITHUB_TOKEN"', language="toml")
+            st.caption(
+                "Token ko app ke JSON/database mein save nahi karte; Streamlit Secrets use karein. "
+                "Fine-grained token ko required repository ke Contents read/write aur Actions read/write access dein."
+            )
+
+    with st.container(border=True):
         st.markdown("### ∞ Unlimited Access & Playwright Browser")
         st.success("Koi plan limit nahi — pages, articles aur bulk URLs sab unlimited hain.")
         st.code("pip install playwright\nplaywright install chromium", language="bash")
@@ -2975,14 +2992,10 @@ elif page == "📋 Crawl Queue":
 
     with st.container(border=True):
         st.markdown("### 🔗 GitHub connection")
-        queue_token_input = st.text_input(
-            "GitHub token (Contents: read/write + Actions: write)",
-            type="password",
-            value="",
-            placeholder="Set GITHUB_TOKEN in Streamlit secrets, or enter it here",
-            key="crawl_queue_github_token",
-        )
-        queue_token = queue_token_input.strip() or queue_token
+        if queue_token:
+            st.success("GitHub token Secrets/environment se load ho gaya; ise dobara enter karne ki zaroorat nahi.")
+        else:
+            st.warning("Ek baar token configure karne ke liye ⚙️ Settings → GitHub Actions token dekhein.")
         st.caption(
             f"Database: `{queue_data_repo}@{rcfg['data_branch']}` • "
             f"Workflow: `{queue_workflow_repo}/{rcfg['workflow_file']}`"
