@@ -987,9 +987,6 @@ _PHASE11_CSS = """
 </style>
 """
 
-def apply_modern_theme(mode: str = "Light") -> None:
-    """Screenshot-style look: clean sidebar, top bar, cards, buttons. Purani theme ke baad call karein."""
-    
 # Phase 12: premium sidebar layout refinement (visual only).
 _PHASE12_CSS = """
 <style>
@@ -1133,7 +1130,9 @@ section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
 </style>
 """
 
-css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS + _PHASE6_CSS + _PHASE7_CSS + _PHASE8_CSS + _PHASE9_CSS + _PHASE10_CSS + _PHASE11_CSS + _PHASE12_CSS
+def apply_modern_theme(mode: str = "Light") -> None:
+    """Screenshot-style look: clean sidebar, top bar, cards, buttons. Purani theme ke baad call karein."""
+    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS + _PHASE6_CSS + _PHASE7_CSS + _PHASE8_CSS + _PHASE9_CSS + _PHASE10_CSS + _PHASE11_CSS + _PHASE12_CSS
     for key, value in _THEMES.get(mode, _THEMES["Light"]).items():
         css = css.replace(f"__{key}__", value)
     st.markdown(css, unsafe_allow_html=True)
