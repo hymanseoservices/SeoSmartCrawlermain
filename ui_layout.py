@@ -418,7 +418,7 @@ _PHASE4_CSS = """
 <style>
 /* Page section rhythm and nested workflow panels */
 .main [data-testid="stVerticalBlockBorderWrapper"] {
-    background: linear-gradient(145deg, __CARD__ 0%, rgba(13,34,59,.96) 100%) !important;
+    background: linear-gradient(145deg, __CARD__ 0%, __BG__ 100%) !important;
     border: 1px solid __BORDER__ !important; border-radius: 15px !important;
     padding: 17px 19px !important; box-shadow: 0 5px 18px __SHADOW__ !important;
     transition: border-color .16s ease, box-shadow .16s ease !important;
