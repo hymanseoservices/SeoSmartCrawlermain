@@ -1373,9 +1373,106 @@ div[data-baseweb="select"] > div:focus-within {
 </style>
 """
 
+
+# ---------------------------------------------------------------------------
+# Phase 16 — consistent responsive polish across every existing tool page.
+# Presentation only: no crawler, database, or widget behavior is changed.
+# ---------------------------------------------------------------------------
+_PHASE16_CSS = """
+<style>
+/* Consistent page heading hierarchy across all 17 tool screens. */
+.main .page-header-wrap, .main .ef-head {
+    padding: 4px 0 16px !important;
+    margin: 0 0 18px !important;
+    border-bottom: 1px solid #263b5b !important;
+}
+.main .page-header-wrap .eyebrow, .main .ef-crumb {
+    color: #62b8ff !important;
+    font-size: 10px !important;
+    font-weight: 800 !important;
+    letter-spacing: 1.25px !important;
+    text-transform: uppercase !important;
+}
+.main .page-main-title {
+    color: #f4f7ff !important;
+    font-size: clamp(22px, 2.2vw, 30px) !important;
+    font-weight: 800 !important;
+    letter-spacing: -.65px !important;
+    line-height: 1.2 !important;
+    margin: 7px 0 6px !important;
+}
+.main .page-sub-desc {
+    color: #a9bad2 !important;
+    font-size: 13px !important;
+    line-height: 1.65 !important;
+    max-width: 940px !important;
+}
+/* Tool panels use one consistent surface and depth. */
+.main [data-testid="stVerticalBlockBorderWrapper"],
+.main [data-testid="stForm"], .main [data-testid="stExpander"] {
+    border-radius: 14px !important;
+}
+.main [data-testid="stVerticalBlockBorderWrapper"] {
+    transition: border-color .18s ease, box-shadow .18s ease !important;
+}
+.main [data-testid="stVerticalBlockBorderWrapper"]:hover {
+    border-color: #365782 !important;
+    box-shadow: 0 10px 28px rgba(0,0,0,.25) !important;
+}
+.main h1, .main h2, .main h3 {
+    letter-spacing: -.35px !important;
+}
+.main [data-testid="stWidgetLabel"] label,
+.main [data-testid="stWidgetLabel"] p {
+    color: #d6e3f5 !important;
+    font-weight: 650 !important;
+}
+/* More legible, consistent controls and keyboard focus. */
+.main div.stButton > button, .main [data-testid="stDownloadButton"] button,
+.main [data-testid="stFormSubmitButton"] button {
+    min-height: 40px !important;
+    border-radius: 10px !important;
+    font-weight: 700 !important;
+    transition: transform .15s ease, filter .15s ease, box-shadow .15s ease !important;
+}
+.main div.stButton > button:hover, .main [data-testid="stDownloadButton"] button:hover,
+.main [data-testid="stFormSubmitButton"] button:hover {
+    filter: brightness(1.1) !important;
+    transform: translateY(-1px) !important;
+}
+.main input:focus, .main textarea:focus {
+    outline: none !important;
+}
+.main [data-testid="stDataFrame"], .main [data-testid="stDataEditor"] {
+    border: 1px solid #263b5b !important;
+    border-radius: 12px !important;
+    overflow: hidden !important;
+}
+.main [data-testid="stTabs"] [role="tab"] {
+    font-weight: 700 !important;
+    padding: 9px 13px !important;
+}
+.main [data-testid="stAlert"] { border-radius: 11px !important; }
+.main [data-testid="stProgress"] { margin: 8px 0 !important; }
+/* Smaller screens: avoid cramped cards, clipped tabs, and oversized padding. */
+@media (max-width: 900px) {
+    .block-container { padding-left: 1rem !important; padding-right: 1rem !important; }
+    .main .page-main-title { font-size: 23px !important; }
+    .main [data-testid="stHorizontalBlock"] { gap: .7rem !important; }
+}
+@media (max-width: 640px) {
+    .block-container { padding-top: .55rem !important; }
+    .main .page-header-wrap, .main .ef-head { margin-bottom: 12px !important; }
+    .main .page-main-title { font-size: 21px !important; }
+    .main [data-testid="stTabs"] [role="tab"] { font-size: 12px !important; padding: 7px 9px !important; }
+    .main div.stButton > button, .main [data-testid="stDownloadButton"] button { min-height: 42px !important; }
+}
+</style>
+"""
+
 def apply_modern_theme(mode: str = "Light") -> None:
     """Screenshot-style look: clean sidebar, top bar, cards, buttons. Purani theme ke baad call karein."""
-    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS + _PHASE6_CSS + _PHASE7_CSS + _PHASE8_CSS + _PHASE9_CSS + _PHASE10_CSS + _PHASE11_CSS + _PHASE12_CSS + _PHASE13_CSS + _PHASE14_CSS + _PHASE15_CSS
+    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS + _PHASE6_CSS + _PHASE7_CSS + _PHASE8_CSS + _PHASE9_CSS + _PHASE10_CSS + _PHASE11_CSS + _PHASE12_CSS + _PHASE13_CSS + _PHASE14_CSS + _PHASE15_CSS + _PHASE16_CSS
     for key, value in _THEMES.get(mode, _THEMES["Light"]).items():
         css = css.replace(f"__{key}__", value)
     st.markdown(css, unsafe_allow_html=True)
