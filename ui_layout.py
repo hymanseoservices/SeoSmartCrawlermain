@@ -989,7 +989,151 @@ _PHASE11_CSS = """
 
 def apply_modern_theme(mode: str = "Light") -> None:
     """Screenshot-style look: clean sidebar, top bar, cards, buttons. Purani theme ke baad call karein."""
-    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS + _PHASE6_CSS + _PHASE7_CSS + _PHASE8_CSS + _PHASE9_CSS + _PHASE10_CSS + _PHASE11_CSS
+    
+# Phase 12: premium sidebar layout refinement (visual only).
+_PHASE12_CSS = """
+<style>
+/* Sidebar surface and spacing */
+section[data-testid="stSidebar"] {
+    min-width: 286px !important;
+    max-width: 286px !important;
+}
+section[data-testid="stSidebar"] > div {
+    padding: 1.15rem .85rem 1.25rem .85rem !important;
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {
+    gap: 0 !important;
+}
+section[data-testid="stSidebar"] .brand-box {
+    position: relative !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 12px !important;
+    min-height: 66px !important;
+    padding: 13px 12px !important;
+    margin: 2px 0 10px 0 !important;
+    border: 1px solid __BORDER__ !important;
+    border-radius: 15px !important;
+    background: linear-gradient(145deg, __CARD__ 0%, __SIDEBAR__ 100%) !important;
+    box-shadow: 0 8px 22px __SHADOW__ !important;
+}
+section[data-testid="stSidebar"] .brand-box > span:first-child {
+    flex: 0 0 42px !important;
+    width: 42px !important;
+    height: 42px !important;
+    border-radius: 12px !important;
+    font-size: 22px !important;
+    background: linear-gradient(145deg, #f05a28 0%, #ff8a3d 100%) !important;
+    box-shadow: 0 5px 14px rgba(255,100,45,.22) !important;
+}
+section[data-testid="stSidebar"] .brand-title {
+    display: block !important;
+    font-size: 13px !important;
+    line-height: 1.45 !important;
+    letter-spacing: -.15px !important;
+    font-weight: 800 !important;
+}
+section[data-testid="stSidebar"] .ver-badge {
+    margin-left: 4px !important;
+    vertical-align: middle !important;
+    padding: 2px 6px !important;
+    border-radius: 6px !important;
+    font-size: 9px !important;
+}
+section[data-testid="stSidebar"] .plan-pill {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-height: 32px !important;
+    margin: 0 0 15px 0 !important;
+    border: 1px solid __BORDER__ !important;
+    border-radius: 9px !important;
+    background: __ACCENT_SOFT__ !important;
+    color: __ACCENT__ !important;
+    font-size: 10.5px !important;
+    font-weight: 800 !important;
+    letter-spacing: .35px !important;
+}
+/* Navigation buttons */
+section[data-testid="stSidebar"] div.stButton {
+    margin: 0 0 5px 0 !important;
+}
+section[data-testid="stSidebar"] div.stButton > button {
+    display: flex !important;
+    align-items: center !important;
+    min-height: 42px !important;
+    width: 100% !important;
+    padding: 8px 12px !important;
+    border: 1px solid transparent !important;
+    border-left: 3px solid transparent !important;
+    border-radius: 10px !important;
+    text-align: left !important;
+    justify-content: flex-start !important;
+    font-size: 12.5px !important;
+    font-weight: 650 !important;
+    letter-spacing: .05px !important;
+    transition: background .16s ease, border-color .16s ease, transform .16s ease !important;
+}
+section[data-testid="stSidebar"] div.stButton > button[kind="secondary"] {
+    color: __MUTED__ !important;
+    -webkit-text-fill-color: __MUTED__ !important;
+    background: transparent !important;
+}
+section[data-testid="stSidebar"] div.stButton > button[kind="secondary"]:hover {
+    color: __TEXT__ !important;
+    -webkit-text-fill-color: __TEXT__ !important;
+    background: __HOVER__ !important;
+    border-color: __BORDER__ !important;
+    transform: translateX(2px) !important;
+}
+section[data-testid="stSidebar"] div.stButton > button[kind="primary"] {
+    color: __ACCENT__ !important;
+    -webkit-text-fill-color: __ACCENT__ !important;
+    background: __ACCENT_SOFT__ !important;
+    border-color: __BORDER__ !important;
+    border-left: 3px solid __ACCENT__ !important;
+    box-shadow: 0 4px 12px __SHADOW__ !important;
+    font-weight: 800 !important;
+}
+section[data-testid="stSidebar"] div.stButton > button:focus-visible {
+    outline: 2px solid __ACCENT__ !important;
+    outline-offset: 2px !important;
+}
+/* Settings panel and footer */
+section[data-testid="stSidebar"] [data-testid="stExpander"] {
+    margin-top: 7px !important;
+    border: 1px solid __BORDER__ !important;
+    border-radius: 12px !important;
+    background: __CARD__ !important;
+    box-shadow: 0 5px 16px __SHADOW__ !important;
+}
+section[data-testid="stSidebar"] [data-testid="stExpander"] summary {
+    min-height: 42px !important;
+    padding: 10px 12px !important;
+    font-size: 12px !important;
+    font-weight: 750 !important;
+}
+section[data-testid="stSidebar"] hr {
+    margin: 12px 2px !important;
+    border-color: __BORDER__ !important;
+    opacity: .8 !important;
+}
+section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
+    padding: 2px 5px !important;
+}
+section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
+    color: __MUTED__ !important;
+    font-size: 10px !important;
+    line-height: 1.55 !important;
+}
+@media (max-width: 760px) {
+    section[data-testid="stSidebar"] { min-width: 270px !important; max-width: 270px !important; }
+    section[data-testid="stSidebar"] div.stButton > button { min-height: 44px !important; }
+}
+</style>
+"""
+
+css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS + _PHASE6_CSS + _PHASE7_CSS + _PHASE8_CSS + _PHASE9_CSS + _PHASE10_CSS + _PHASE11_CSS + _PHASE12_CSS
     for key, value in _THEMES.get(mode, _THEMES["Light"]).items():
         css = css.replace(f"__{key}__", value)
     st.markdown(css, unsafe_allow_html=True)
