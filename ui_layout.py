@@ -243,10 +243,10 @@ div[data-testid="stMetric"] [data-testid="stMetricLabel"] { color: __MUTED__ !im
 
 /* ---------- Buttons ---------- */
 .main div.stButton > button[kind="primary"] {
-    background: linear-gradient(100deg, #0f9f91, #0d9488) !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
+    background: linear-gradient(100deg, #2563eb, #3b82f6) !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
     border: none !important; border-radius: 10px !important; font-weight: 650 !important; box-shadow: none !important;
 }
-.main div.stButton > button[kind="primary"]:hover { filter: brightness(1.06); transform: none !important; box-shadow: 0 4px 14px rgba(13,148,136,.28) !important; }
+.main div.stButton > button[kind="primary"]:hover { filter: brightness(1.06); transform: none !important; box-shadow: 0 4px 14px rgba(37,99,235,.30) !important; }
 .main div.stButton > button[kind="secondary"] {
     background: __CARD__ !important; border: 1px solid __BORDER__ !important; border-radius: 10px !important;
     color: __TEXT__ !important; -webkit-text-fill-color: __TEXT__ !important; box-shadow: none !important; font-weight: 600 !important;
@@ -405,9 +405,9 @@ _THEMES = {
         "MUTED": "#64748b", "ACCENT": "#4f46e5", "ACCENT_SOFT": "#eef2ff", "HOVER": "#f1f5f9", "SHADOW": "rgba(15,23,42,.05)",
     },
     "Dark": {
-        # Premium Midnight Slate + Deep Teal workspace.
-        "BG": "#0b151c", "SIDEBAR": "#101e27", "CARD": "#172832", "BORDER": "#2a414b", "TEXT": "#e8f1f2",
-        "MUTED": "#9bb0b5", "ACCENT": "#2dd4bf", "ACCENT_SOFT": "rgba(45,212,191,.14)", "HOVER": "rgba(45,212,191,.09)", "SHADOW": "rgba(0,0,0,.34)",
+        # Premium Blue Navy workspace with crisp electric-blue accents.
+        "BG": "#071426", "SIDEBAR": "#0a1b32", "CARD": "#102744", "BORDER": "#1e3a5f", "TEXT": "#edf5ff",
+        "MUTED": "#9db2cc", "ACCENT": "#4da3ff", "ACCENT_SOFT": "rgba(77,163,255,.16)", "HOVER": "rgba(77,163,255,.10)", "SHADOW": "rgba(0,0,0,.36)",
     },
 }
 
