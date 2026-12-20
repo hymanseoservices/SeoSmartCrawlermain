@@ -702,9 +702,76 @@ _PHASE5_CSS = """
 }
 </style>
 """
+
+# Phase 8: accessibility, keyboard navigation and narrow-screen resilience.
+_PHASE8_CSS = """
+<style>
+/* Clear keyboard focus without changing normal pointer styling */
+.main button:focus-visible, .main a:focus-visible,
+.main input:focus-visible, .main textarea:focus-visible,
+.main [role="tab"]:focus-visible, .main [role="button"]:focus-visible,
+section[data-testid="stSidebar"] button:focus-visible {
+    outline: 2px solid __ACCENT__ !important;
+    outline-offset: 3px !important;
+    box-shadow: 0 0 0 4px __ACCENT_SOFT__ !important;
+}
+/* Keep long URLs, filenames and generated output inside their panels */
+.main [data-testid="stMarkdownContainer"],
+.main [data-testid="stCaptionContainer"] {
+    min-width: 0 !important;
+    overflow-wrap: anywhere !important;
+}
+.main pre, .main code {
+    max-width: 100% !important;
+}
+.main pre {
+    overflow-x: auto !important;
+}
+/* Prevent wide result grids and toolbars from stretching the page */
+.main [data-testid="stDataFrame"],
+.main [data-testid="stDataEditor"] {
+    max-width: 100% !important;
+    min-width: 0 !important;
+}
+.main [data-testid="stTabs"] [role="tablist"] {
+    max-width: 100% !important;
+    scrollbar-width: thin !important;
+}
+/* More usable spacing and stacked controls on small screens */
+@media (max-width: 640px) {
+    .main [data-testid="stHorizontalBlock"] {
+        flex-wrap: wrap !important;
+        gap: 10px !important;
+    }
+    .main [data-testid="stHorizontalBlock"] > [data-testid="column"] {
+        min-width: 100% !important;
+        flex: 1 1 100% !important;
+    }
+    .main [data-testid="stButton"] button,
+    .main [data-testid="stDownloadButton"] button,
+    .main [data-testid="stFormSubmitButton"] button {
+        min-height: 42px !important;
+    }
+    .main [data-testid="stDataFrame"],
+    .main [data-testid="stDataEditor"] {
+        font-size: 12px !important;
+    }
+}
+/* Respect operating-system reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+    .main *, section[data-testid="stSidebar"] * {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}
+</style>
+"""
+
 def apply_modern_theme(mode: str = "Light") -> None:
     """Screenshot-style look: clean sidebar, top bar, cards, buttons. Purani theme ke baad call karein."""
-    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS + _PHASE6_CSS + _PHASE7_CSS
+    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS + _PHASE6_CSS + _PHASE7_CSS + _PHASE8_CSS
     for key, value in _THEMES.get(mode, _THEMES["Light"]).items():
         css = css.replace(f"__{key}__", value)
     st.markdown(css, unsafe_allow_html=True)
