@@ -140,6 +140,46 @@ section[data-testid="stSidebar"], section[data-testid="stSidebar"] > div {
     border-right: 1px solid __BORDER__ !important;
 }
 section[data-testid="stSidebar"] .brand-title { font-size: 18px !important; font-weight: 800 !important; color: __TEXT__ !important; }
+section[data-testid="stSidebar"] .brand-box {
+    display: flex !important; align-items: center !important; gap: 11px !important;
+    padding: 12px 10px 10px 10px !important; margin: 2px 0 7px 0 !important;
+    border: 1px solid __BORDER__ !important; border-radius: 13px !important;
+    background: linear-gradient(135deg, __CARD__ 0%, __SIDEBAR__ 100%) !important;
+    box-shadow: 0 5px 18px __SHADOW__ !important;
+}
+section[data-testid="stSidebar"] .brand-box > span:first-child {
+    display: inline-flex !important; align-items: center !important; justify-content: center !important;
+    width: 39px !important; height: 39px !important; border-radius: 11px !important;
+    background: linear-gradient(135deg, #2563eb, #06b6d4) !important;
+    box-shadow: 0 5px 15px rgba(37,99,235,.22) !important;
+}
+section[data-testid="stSidebar"] .plan-pill {
+    display: inline-flex !important; align-items: center !important; gap: 6px !important;
+    margin: 0 0 15px 4px !important; padding: 5px 10px !important;
+    border: 1px solid __BORDER__ !important; border-radius: 999px !important;
+    background: __ACCENT_SOFT__ !important; color: __ACCENT__ !important;
+}
+section[data-testid="stSidebar"] div.stButton { margin: 3px 0 !important; }
+section[data-testid="stSidebar"] div.stButton > button {
+    min-height: 40px !important; transition: background .16s ease, border-color .16s ease, color .16s ease !important;
+}
+section[data-testid="stSidebar"] div.stButton > button[kind="primary"] {
+    background: linear-gradient(100deg, __ACCENT_SOFT__, rgba(37,99,235,.12)) !important;
+    border-left: 3px solid __ACCENT__ !important;
+    box-shadow: inset 0 0 0 1px __BORDER__ !important;
+}
+section[data-testid="stSidebar"] [data-testid="stExpander"] {
+    margin-top: 5px !important; box-shadow: 0 4px 14px __SHADOW__ !important;
+}
+.app-topbar-title {
+    display: flex !important; align-items: center !important; gap: 9px !important;
+    min-height: 46px !important; flex-wrap: wrap !important;
+}
+.app-topbar-status { gap: 8px !important; flex-wrap: wrap !important; }
+.status-pill { white-space: nowrap !important; box-shadow: 0 2px 7px rgba(0,0,0,.08) !important; }
+.page-header-wrap, .ef-head { padding-bottom: 10px !important; border-bottom: 1px solid __BORDER__ !important; }
+.page-main-title, .ef-crumb { line-height: 1.25 !important; }
+
 section[data-testid="stSidebar"] .ver-badge {
     background: __ACCENT_SOFT__ !important; color: __ACCENT__ !important; border: none !important;
     font-size: 10.5px !important; border-radius: 999px !important; padding: 2px 8px !important; font-weight: 700 !important;
