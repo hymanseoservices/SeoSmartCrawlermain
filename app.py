@@ -421,44 +421,46 @@ def render_hero(version: str, plan_name: str):
 
     active_page = str(st.session_state.get("active_page", ""))
     page_label = active_page.split(" ", 1)[-1] if active_page else "Dashboard"
-    title_col, theme_col, status_col = st.columns([1.55, 0.75, 2.0])
-    with title_col:
+    greeting = "Welcome Back!" if page_label == "Dashboard" else page_label
+    sub_text = (
+        "Powerful SEO & Email Discovery Tool"
+        if page_label == "Dashboard"
+        else f"SEO Smart Crawler V{version} • {plan_name} Workspace"
+    )
+    _tb_left, _tb_tog, _tb_status = st.columns([1.85, 0.72, 1.9], gap="small")
+    with _tb_left:
         st.markdown(
             f"""
-            <div class="app-topbar-title">
-                <strong>SEO Smart Crawler</strong>
-                <span>› {page_label}</span>
-                <small>V{version} · {plan_name}</small>
+            <div class="cosmic-topbar" style="margin:0;padding:8px 14px;">
+              <div class="cosmic-topbar-left">
+                <span class="cosmic-wave">{'👋' if page_label == 'Dashboard' else '⚡'}</span>
+                <div>
+                  <div class="cosmic-greeting">{greeting}</div>
+                  <div class="cosmic-sub">{sub_text}</div>
+                </div>
+              </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
-    with theme_col:
+    with _tb_tog:
         dark_mode = st.toggle(
-            "🌙 Dark Theme",
+            "🌙 Dark",
             value=current_theme == "Dark",
             key="header_dark_mode",
+            help="Switch between Clean SaaS Light (6 inner-page designs) and Cosmic Midnight Neon Dark.",
         )
         st.session_state.theme_mode = "Dark" if dark_mode else "Light"
-    with status_col:
+    with _tb_status:
         st.markdown(
             f"""
-            <style>
-            .app-topbar-title {{ display:flex; align-items:center; gap:9px; min-height:42px; white-space:nowrap; }}
-            .app-topbar-title strong {{ font-size:17px; color:inherit; }}
-            .app-topbar-title span {{ font-size:14px; font-weight:600; }}
-            .app-topbar-title small {{ font-size:11px; opacity:.65; }}
-            .app-topbar-status {{ display:flex; justify-content:flex-end; gap:8px; align-items:center; min-height:42px; }}
-            .status-pill {{ border-radius:999px; padding:5px 10px; font-size:11px; font-weight:600; white-space:nowrap; }}
-            .status-active {{ color:#047857; background:#ecfdf5; border:1px solid #a7f3d0; }}
-            .status-ready {{ color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; }}
-            .status-idle {{ color:#475569; background:#f1f5f9; border:1px solid #cbd5e1; }}
-            </style>
-            <div class="app-topbar-status">
-                <span class="status-pill {'status-active' if github_ready else 'status-idle'}">
-                    GitHub Token: {'Active (Stored)' if github_ready else 'Not configured'}
-                </span>
-                <span class="status-pill {playwright_class}">{playwright_label}</span>
+            <div class="cosmic-topbar-right" style="min-height:48px;">
+              <span class="online-badge"><span class="online-dot"></span> Online</span>
+              <span class="status-pill {'status-active' if github_ready else 'status-idle'}">
+                GitHub: {'Active' if github_ready else 'Not configured'}
+              </span>
+              <span class="status-pill {playwright_class}">{playwright_label}</span>
+              <span class="avatar-badge">SC</span>
             </div>
             """,
             unsafe_allow_html=True,
@@ -565,7 +567,7 @@ def email_report_panel(df: pd.DataFrame, key_prefix: str, default_filename="seo_
 # =========================================================
 STATE_DEFAULTS = {
     "active_page": "🏠 Dashboard",
-    "theme_mode": "Dark",
+    "theme_mode": "Light",
     "plan_tier": "Unlimited",
     "smtp_cfg": load_smtp_config(),
     "backlink_df": None,
@@ -943,10 +945,12 @@ with st.sidebar:
     st.markdown(
         f"""
         <div class="brand-box">
-            <span style="font-size:23px;">🕷️</span>
-            <span class="brand-title">SEO Smart Crawler <span class="ver-badge">V{VERSION}</span></span>
+            <span class="brand-rocket-emblem">🚀</span>
+            <span class="brand-meta">
+                <span class="brand-title-line">SEO Smart</span>
+                <span class="brand-sub-line">Crawler <span class="ver-badge">V{VERSION}</span></span>
+            </span>
         </div>
-        <div class="plan-pill">∞ Unlimited • Pro Suite</div>
         """,
         unsafe_allow_html=True,
     )
@@ -955,10 +959,10 @@ with st.sidebar:
         ("🔗 Backlink Finder", "🔗  Backlink Finder"),
         ("🌐 Unique Domain Finder", "🌐  Unique Domain Finder"),
         ("🧹 Domain Filter", "🧹  Domain Filter"),
-        ("🔑 Keyword Research", "🔑  Keyword Research"),
-        ("⚔️ Competitor Analysis", "⚔️  Competitor Analysis"),
         ("📧 Email Extraction", "📧  Email Extraction"),
         ("🧰 Email Filters", "🧰  Email Filters"),
+        ("🔑 Keyword Research", "🔑  Keyword Research"),
+        ("⚔️ Competitor Analysis", "⚔️  Competitor Analysis"),
         ("🛡️ Toxic Backlink Audit", "🛡️  Toxic Backlink Audit"),
         ("🧠 Content Gap Analysis", "🧠  Content Gap Analysis"),
         ("📈 SERP History Tracker", "📈  SERP History Tracker"),
@@ -970,10 +974,19 @@ with st.sidebar:
         ("☁️ Backup & Repo", "☁️  Backup & Repo"),
         ("⚙️ Settings", "⚙️  Settings"),
     ]
+    _section_before = {
+        "🔑 Keyword Research": "📊 SEO Tools",
+        "🕒 Scan History": "🛠️ Utilities",
+    }
     valid_pages = {page_key for page_key, _button_label in nav_items}
     if st.session_state.active_page not in valid_pages:
         st.session_state.active_page = "🏠 Dashboard"
     for page_key, btn_label in nav_items:
+        if page_key in _section_before:
+            st.markdown(
+                f'<div class="sidebar-section-label">{_section_before[page_key]}</div>',
+                unsafe_allow_html=True,
+            )
         is_active = st.session_state.active_page == page_key
         if st.button(
             btn_label, key=f"nav_btn_{page_key}",
@@ -981,9 +994,7 @@ with st.sidebar:
         ):
             st.session_state.active_page = page_key
             st.rerun()
-    st.divider()
     st.session_state.plan_tier = "Unlimited"
-    st.divider()
     with st.expander("⚙️ Crawler Settings", expanded=True):
         delay = st.slider(
             "Request delay (seconds)", min_value=0.05, max_value=5.0,
@@ -996,8 +1007,17 @@ with st.sidebar:
             "Allow heavy live scraping inside this app", value=False, key="allow_live_scrape",
             help="OFF (recommended): bhaari scraping GitHub Actions karta hai, app sirf database dikhata hai.",
         )
-    st.divider()
-    st.caption("Respect website terms, robots rules, and request limits.")
+    st.markdown(
+        """
+        <div class="sidebar-pro-card">
+            <div class="sidebar-pro-title">👑 Pro Suite Active</div>
+            <div class="sidebar-pro-sub">∞ Unlimited crawler power</div>
+            <div class="sidebar-pro-pill">GitHub Cloud Connected</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    st.caption("© SEO Smart Crawler • Respect robots rules & limits")
 
 if "header_dark_mode" in st.session_state:
     st.session_state.theme_mode = "Dark" if st.session_state.header_dark_mode else "Light"
@@ -1007,93 +1027,8 @@ ui_layout.apply_modern_theme(st.session_state.theme_mode)  # screenshot-style lo
 ui_extras.apply(st.session_state.theme_mode)  # extra CSS: chips, breadcrumb header, dark-mode fixes
 
 def apply_v23_new_layouts(theme_mode: str):
-    """Additive SaaS layout polish for SEO Smart Crawler V23.1 (preserves all existing logic)."""
-    is_light = theme_mode == "Light"
-    panel_bg = "rgba(255, 255, 255, 0.96)" if is_light else "rgba(11, 22, 40, 0.94)"
-    panel_border = "#dbe4f0" if is_light else "rgba(56, 189, 248, 0.24)"
-    soft_bg = "#f1f5f9" if is_light else "rgba(15, 29, 54, 0.72)"
-    txt_main = "#0f172a" if is_light else "#f8fafc"
-    txt_muted = "#475569" if is_light else "#94a3b8"
-    accent = "#2563eb" if is_light else "#38bdf8"
-    st.markdown(
-        f"""
-        <style>
-        /* Refined card containers & consistent rhythm */
-        [data-testid="stVerticalBlockBorderWrapper"] {{
-            background: {panel_bg} !important;
-            border: 1px solid {panel_border} !important;
-            border-radius: 16px !important;
-            padding: 20px 22px !important;
-            box-shadow: 0 10px 28px -18px rgba(15, 23, 42, 0.28) !important;
-            margin-bottom: 14px !important;
-        }}
-        /* Elevated topbar */
-        .app-topbar-title {{
-            background: {soft_bg};
-            border: 1px solid {panel_border};
-            border-radius: 12px;
-            padding: 8px 14px;
-            color: {txt_main};
-        }}
-        /* Modern tab bar pills */
-        [data-testid="stTabs"] [role="tablist"] {{
-            gap: 6px;
-            background: {soft_bg};
-            padding: 6px;
-            border-radius: 12px;
-            border: 1px solid {panel_border};
-            margin-bottom: 12px;
-        }}
-        [data-testid="stTabs"] button[role="tab"] {{
-            border-radius: 8px !important;
-            padding: 6px 14px !important;
-            color: {txt_muted} !important;
-            transition: all 0.16s ease !important;
-        }}
-        [data-testid="stTabs"] button[aria-selected="true"] {{
-            background: {panel_bg} !important;
-            color: {accent} !important;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12) !important;
-        }}
-        /* Clean rounded dataframes */
-        [data-testid="stDataFrame"] {{
-            border-radius: 12px !important;
-            border: 1px solid {panel_border} !important;
-            overflow: hidden !important;
-        }}
-        /* Sidebar polish */
-        [data-testid="stSidebar"] div.stButton > button {{
-            border-radius: 10px !important;
-            margin-bottom: 2px !important;
-        }}
-        /* Smooth page headers */
-        .page-header-wrap {{
-            background: {soft_bg};
-            border: 1px solid {panel_border};
-            border-left: 4px solid {accent};
-            border-radius: 14px;
-            padding: 16px 20px;
-            margin-bottom: 18px;
-        }}
-        .page-main-title {{
-            margin: 0 0 4px 0 !important;
-            color: {txt_main} !important;
-        }}
-        .page-sub-desc {{
-            margin: 0 !important;
-            color: {txt_muted} !important;
-            font-size: 13.5px !important;
-        }}
-        /* Expander polish */
-        [data-testid="stExpander"] > details {{
-            border-radius: 12px !important;
-            border: 1px solid {panel_border} !important;
-            background: {panel_bg} !important;
-        }}
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
+    """Unified Cosmic Midnight Neon CSS is applied via ui_layout.apply_modern_theme()."""
+    return None
 
 apply_v23_new_layouts(st.session_state.theme_mode)
 plan_limits = TIER_LIMITS[st.session_state.plan_tier]
@@ -1103,14 +1038,6 @@ page = st.session_state.active_page
 # 18. DASHBOARD HOME (real database + session data; no placeholder metrics)
 # =========================================================
 if page == "🏠 Dashboard":
-    st.markdown("""
-    <div class="page-header-wrap">
-      <div class="eyebrow">SEO SMART CRAWLER • WORKSPACE</div>
-      <h2 class="page-main-title">👋 Welcome to your SEO command center</h2>
-      <p class="page-sub-desc">Launch your tools, monitor crawler data, and manage queued jobs from one place.</p>
-    </div>
-    """, unsafe_allow_html=True)
-
     try:
         _dash_counts = db_counts()
     except Exception:
@@ -1126,134 +1053,237 @@ if page == "🏠 Dashboard":
         _dash_pending = 0
     _dash_history = pd.DataFrame(st.session_state.get("scan_history", []))
     _dash_scans = len(_dash_history)
-    _dash_metrics = st.columns(4)
-    for _col, _label, _value, _icon in [
-        (_dash_metrics[0], "Total Backlinks", _dash_backlinks, "🔗"),
-        (_dash_metrics[1], "Domains Found", _dash_domains, "🌐"),
-        (_dash_metrics[2], "Emails Extracted", _dash_emails, "📧"),
-        (_dash_metrics[3], "Total Scans", _dash_scans, "⚡"),
-    ]:
-        with _col:
-            st.metric(f"{_icon} {_label}", f"{_value:,}")
+    if not _dash_history.empty and "Status" in _dash_history.columns:
+        _ok_scans = int(_dash_history["Status"].astype(str).str.lower().str.contains("complete|success|done").sum())
+        _success_rate = round((_ok_scans / max(_dash_scans, 1)) * 100, 1)
+        _success_str = f"{_success_rate:.1f}%"
+        _success_delta = f"↑ {_ok_scans}/{_dash_scans}"
+    else:
+        _success_str = "Ready"
+        _success_delta = "● Live"
 
-    _launch_col, _quick_col = st.columns([1.65, 1], gap="large")
+    # Row 1: 4 Glowing Gradient KPI Cards (real DB + session counts)
+    ui_layout.render_kpi_cards([
+        {"tone": "blue", "icon": "🔗", "value": f"{_dash_backlinks:,}", "label": "Total Backlinks", "delta": "↑ DB Synced"},
+        {"tone": "green", "icon": "🌐", "value": f"{_dash_domains:,}", "label": "Domains Found", "delta": "↑ Unique"},
+        {"tone": "purple", "icon": "✉️", "value": f"{_dash_emails:,}", "label": "Emails Extracted", "delta": "↑ Verified"},
+        {"tone": "amber", "icon": "✔️", "value": _success_str, "label": "Success Rate", "delta": _success_delta},
+    ])
+
+    # Row 2: Start Crawling Hero Card + Quick Tools 3x2 Colorful Tiles
+    _launch_col, _quick_col = st.columns([1.68, 1.0], gap="medium")
     with _launch_col:
         with st.container(border=True):
-            st.markdown("### ⚡ Start Crawling")
-            st.caption("Add a website to the real crawl queue. GitHub Actions workflow can then be started from Crawl Queue.")
-            with st.form("dashboard_quick_crawl_form", clear_on_submit=True):
-                _dash_url = st.text_input("Website / Category URL", placeholder="https://example.com/category/technology/")
-                _dash_job = st.selectbox(
-                    "Choose workflow",
-                    ["combined", "backlinks_only", "emails_only", "unique_domains"],
-                    format_func=lambda v: {
-                        "combined": "Combined — Backlinks + Emails",
-                        "backlinks_only": "Backlink Finder",
-                        "emails_only": "Email Extraction",
-                        "unique_domains": "Unique Domains",
-                    }[v],
+            _rocket_col, _form_col = st.columns([0.42, 1.0], gap="medium")
+            with _rocket_col:
+                ui_layout.render_hero_rocket_svg()
+            with _form_col:
+                st.markdown(
+                    """
+                    <div class="section-card-head">
+                      <div class="section-card-title-row">
+                        <span class="section-card-icon">⚡</span>
+                        <div>
+                          <div class="section-card-title">Start Crawling</div>
+                          <div class="section-card-sub">Enter a website URL and choose your workflow to queue real SEO analysis.</div>
+                        </div>
+                      </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
                 )
-                _dash_submit = st.form_submit_button("🚀 Add to Crawl Queue", type="primary", use_container_width=True)
-            if _dash_submit:
-                if not _dash_url.strip():
-                    st.error("Please enter a website URL.")
-                else:
-                    try:
-                        _added = enqueue_urls(
-                            _dash_url.strip(), job_type=_dash_job, extract_emails="Manual",
-                            page_from=1, page_to=3, max_pages=DEFAULT_EMAIL_MAX_PAGES,
-                            priority_pages=["Home", "About", "Contact", "FAQ"],
-                            request_delay=float(delay), use_browser=use_browser,
+                with st.form("dashboard_quick_crawl_form", clear_on_submit=True):
+                    _u_col, _t_col = st.columns([1.0, 0.36], gap="small")
+                    with _u_col:
+                        _dash_url = st.text_input(
+                            "Website / Category URL",
+                            placeholder="https://www.example.com/category/technology/",
+                            label_visibility="collapsed",
                         )
-                        if _added:
-                            st.session_state["crawl_queue_unsynced"] = True
-                            _added_rows = load_queue_df()
-                            _added_rows = _added_rows[_added_rows["id"].isin(_added)]
-                            st.session_state.setdefault("crawl_queue_unsynced_items", []).extend(_added_rows.to_dict("records"))
-                            st.success("URL successfully added to the real crawl queue.")
-                            st.session_state.active_page = "📋 Crawl Queue"
-                            st.rerun()
-                        else:
-                            st.warning("No valid HTTP/HTTPS URL was found. Please check the URL.")
-                    except Exception as _dash_exc:
-                        st.error(f"Could not add URL to queue: {str(_dash_exc)[:250]}")
+                    with _t_col:
+                        _dash_test = st.form_submit_button("🔍 Test URL", use_container_width=True)
+                    st.markdown('<div style="font-size:12px;font-weight:700;color:#cbd5e1;margin:4px 0 4px 0;">Select Function:</div>', unsafe_allow_html=True)
+                    _dash_job = st.radio(
+                        "Workflow",
+                        ["combined", "backlinks_only", "emails_only", "unique_domains"],
+                        format_func=lambda v: {
+                            "combined": "Backlinks + Emails",
+                            "backlinks_only": "Backlink Extractor",
+                            "emails_only": "Email Extractor",
+                            "unique_domains": "Unique Domains",
+                        }[v],
+                        horizontal=True,
+                        label_visibility="collapsed",
+                    )
+                    _dash_submit = st.form_submit_button("🚀 Start Crawling Now →", type="primary", use_container_width=True)
+                if _dash_test:
+                    _u = _dash_url.strip()
+                    if _u and urlparse(_u).scheme in ("http", "https") and urlparse(_u).netloc:
+                        st.success(f"Valid URL ready to queue: {_u}")
+                    else:
+                        st.warning("Please enter a valid http:// or https:// URL.")
+                if _dash_submit:
+                    if not _dash_url.strip():
+                        st.error("Please enter a website URL.")
+                    else:
+                        try:
+                            _added = enqueue_urls(
+                                _dash_url.strip(), job_type=_dash_job, extract_emails="Manual",
+                                page_from=1, page_to=3, max_pages=DEFAULT_EMAIL_MAX_PAGES,
+                                priority_pages=["Home", "About", "Contact", "FAQ"],
+                                request_delay=float(delay), use_browser=use_browser,
+                            )
+                            if _added:
+                                st.session_state["crawl_queue_unsynced"] = True
+                                _added_rows = load_queue_df()
+                                _added_rows = _added_rows[_added_rows["id"].isin(_added)]
+                                st.session_state.setdefault("crawl_queue_unsynced_items", []).extend(_added_rows.to_dict("records"))
+                                st.success("URL successfully added to the real crawl queue.")
+                                st.session_state.active_page = "📋 Crawl Queue"
+                                st.rerun()
+                            else:
+                                st.warning("No valid HTTP/HTTPS URL was found. Please check the URL.")
+                        except Exception as _dash_exc:
+                            st.error(f"Could not add URL to queue: {str(_dash_exc)[:250]}")
 
     with _quick_col:
         with st.container(border=True):
-            st.markdown("### 🧰 Quick Tools")
-            st.caption("Open an existing tool directly.")
-            _quick_tools = [
-                ("🔗 Backlink Finder", "Backlink Finder"),
-                ("📧 Email Extraction", "Email Extraction"),
-                ("🧰 Email Filters", "Email Filters"),
-                ("🌐 Unique Domain Finder", "Unique Domain Finder"),
-                ("🔑 Keyword Research", "Keyword Research"),
-                ("🛡️ Toxic Backlink Audit", "Toxic Backlink Audit"),
+            st.markdown(
+                """
+                <div class="section-card-head">
+                  <div class="section-card-title-row">
+                    <span class="section-card-icon">🔧</span>
+                    <div>
+                      <div class="section-card-title">Quick Tools</div>
+                      <div class="section-card-sub">Access popular tools instantly</div>
+                    </div>
+                  </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            _quick_rows = [
+                [
+                    ("🔗 Backlink Finder", "🔗\nBacklink Extractor", "qt-blue"),
+                    ("📧 Email Extraction", "✉️\nEmail Extractor", "qt-green"),
+                    ("🧰 Email Filters", "🧰\nEmail Filter", "qt-purple"),
+                ],
+                [
+                    ("🌐 Unique Domain Finder", "🌐\nUnique Domains", "qt-amber"),
+                    ("🔑 Keyword Research", "🔑\nKeyword Research", "qt-teal"),
+                    ("⚙️ Settings", "⚙️\nSettings", "qt-indigo"),
+                ],
             ]
-            for _target, _label in _quick_tools:
-                if st.button(_label, key=f"dash_quick_{_target}", use_container_width=True):
-                    st.session_state.active_page = _target
-                    st.rerun()
+            for _row in _quick_rows:
+                _qcols = st.columns(3, gap="small")
+                for _qc, (_target, _label, _cls) in zip(_qcols, _row):
+                    with _qc:
+                        st.markdown(f'<span class="qt-marker {_cls}"></span>', unsafe_allow_html=True)
+                        if st.button(_label, key=f"dash_quick_{_target}", use_container_width=True):
+                            st.session_state.active_page = _target
+                            st.rerun()
 
-    _analytics_col, _activity_col = st.columns([1.5, 1], gap="large")
+    # Row 3: Glowing SEO Analytics Chart + Recent Activity Feed
+    _analytics_col, _activity_col = st.columns([1.68, 1.0], gap="medium")
     with _analytics_col:
         with st.container(border=True):
-            st.markdown("### 📊 SEO Analytics")
-            st.caption("Counts are read from the crawler database; scan activity uses saved history.")
+            st.markdown(
+                """
+                <div class="section-card-head">
+                  <div class="section-card-title-row">
+                    <span class="section-card-icon">📊</span>
+                    <div>
+                      <div class="section-card-title">SEO Analytics</div>
+                      <div class="section-card-sub">Live database totals &amp; recent scan performance</div>
+                    </div>
+                  </div>
+                  <span class="status-pill status-ready">Last 14 Scans</span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
             if not _dash_history.empty and "Timestamp" in _dash_history.columns:
                 _chart = _dash_history.copy()
                 _chart["Timestamp"] = pd.to_datetime(_chart["Timestamp"], errors="coerce")
                 _chart = _chart.dropna(subset=["Timestamp"])
                 if not _chart.empty:
-                    # Older saved history records may not contain both metric columns.
                     for _metric_col in ("Primary Metric", "Secondary Metric"):
                         if _metric_col not in _chart.columns:
                             _chart[_metric_col] = 0
                         _chart[_metric_col] = pd.to_numeric(_chart[_metric_col], errors="coerce").fillna(0)
                     _chart["Date"] = _chart["Timestamp"].dt.strftime("%Y-%m-%d")
-                    _chart = (
-                        _chart.groupby("Date", as_index=False)[["Primary Metric", "Secondary Metric"]]
-                        .sum()
-                        .tail(14)
-                        .set_index("Date")
+                    _agg = _chart.groupby("Date", as_index=False)[["Primary Metric", "Secondary Metric"]].sum().tail(14)
+                    ui_layout.render_analytics_svg(
+                        _agg["Date"].tolist(),
+                        _agg["Primary Metric"].tolist(),
+                        _agg["Secondary Metric"].tolist(),
+                        legend=("Primary Results", "Secondary Results", ""),
                     )
-                    st.line_chart(_chart, use_container_width=True)
                 else:
-                    st.info("No dated scan activity is available yet.")
+                    ui_layout.render_analytics_svg(["Backlinks", "Domains", "Emails"], [_dash_backlinks, _dash_domains, _dash_emails], [0, _dash_domains, _dash_emails], legend=("Database Totals", "Unique/Verified", ""))
             else:
-                st.info("Analytics will appear here after your first completed scan.")
+                ui_layout.render_analytics_svg(
+                    ["Backlinks", "Domains", "Emails", "Scans", "Pending"],
+                    [_dash_backlinks, _dash_domains, _dash_emails, _dash_scans, _dash_pending],
+                    [0, _dash_domains, _dash_emails, _dash_scans, _dash_pending],
+                    legend=("Live DB Totals", "Tracked / Queue", ""),
+                )
+
     with _activity_col:
         with st.container(border=True):
-            st.markdown("### 🕒 Recent Activity")
+            st.markdown(
+                """
+                <div class="section-card-head">
+                  <div class="section-card-title-row">
+                    <span class="section-card-icon">🕒</span>
+                    <div>
+                      <div class="section-card-title">Recent Activity</div>
+                    </div>
+                  </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
             if not _dash_history.empty:
-                _recent_cols = [c for c in ["Timestamp", "Tool", "Target / Input", "Status"] if c in _dash_history.columns]
-                st.dataframe(_dash_history[_recent_cols].head(6), use_container_width=True, hide_index=True)
-                if st.button("View all activity", key="dash_view_history", use_container_width=True):
-                    st.session_state.active_page = "🕒 Scan History"
-                    st.rerun()
+                _act_rows = []
+                for _, _r in _dash_history.head(5).iterrows():
+                    _tool = str(_r.get("Tool", "Scan"))
+                    _target = str(_r.get("Target / Input", ""))[:42]
+                    _ts = str(_r.get("Timestamp", ""))
+                    if "mail" in _tool.lower():
+                        _tone, _ico = "blue", "✉️"
+                    elif "backlink" in _tool.lower():
+                        _tone, _ico = "green", "🔗"
+                    elif "domain" in _tool.lower():
+                        _tone, _ico = "purple", "🌐"
+                    else:
+                        _tone, _ico = "amber", "✓"
+                    _act_rows.append({"tone": _tone, "icon": _ico, "text": f"{_tool} — {_target}", "time": _ts[-8:] if len(_ts) >= 8 else _ts})
+                ui_layout.render_activity_rows(_act_rows)
             else:
-                st.info("No scans recorded yet. Your completed scans will appear here.")
+                ui_layout.render_activity_rows([
+                    {"tone": "green", "icon": "✓", "text": "System ready — add a URL to start crawling", "time": "Now"},
+                    {"tone": "blue", "icon": "🗄️", "text": f"Database loaded: {_dash_backlinks:,} backlinks, {_dash_emails:,} emails", "time": "Synced"},
+                    {"tone": "purple", "icon": "📋", "text": f"Crawl Queue: {_dash_pending:,} pending jobs", "time": "Live"},
+                ])
+            if st.button("View All Activity →", key="dash_view_history", use_container_width=True):
+                st.session_state.active_page = "🕒 Scan History"
+                st.rerun()
 
-    _status_cols = st.columns(3)
-    with _status_cols[0]:
-        st.caption("🟢 App workspace ready")
-    with _status_cols[1]:
-        st.caption(f"📋 {_dash_pending:,} jobs pending in crawl queue")
-    with _status_cols[2]:
-        st.caption(f"🧩 {len(nav_items) - 1} existing tools available")
+    # Row 4: Bottom Status Strip + GitHub Sync Banner
+    ui_layout.render_bottom_status_strip(VERSION, _dash_scans, _dash_pending, st.session_state.get("plan_tier", "Unlimited"))
 
 # =========================================================
 # 19. PAGE 1: BACKLINK FINDER
 # =========================================================
 elif page == "🔗 Backlink Finder":
-    st.markdown(
-        """
-        <div class="page-header-wrap">
-            <h2 class="page-main-title">🔗 Backlink Discovery &amp; Extraction</h2>
-            <p class="page-sub-desc">Category URL do → tool total pages batayega → pages select karo → sirf asal articles se external backlinks extract karo.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    ui_layout.render_inner_hero(
+        icon="🔗",
+        title="Backlink Discovery & Extraction",
+        subtitle="Category URL do → tool total pages batayega → pages select karo → sirf asal articles se external backlinks extract karo.",
+        eyebrow="BACKLINK ENGINE • CORE TOOL",
+        tone="blue",
+        badge="● Live Extractor",
     )
     with st.container(border=True):
         st.markdown("### 1. Category URL & Total Pages")
@@ -1537,14 +1567,13 @@ elif page == "🔗 Backlink Finder":
 # 19. PAGE 2: UNIQUE BACKLINK DOMAIN FINDER
 # =========================================================
 elif page == "🌐 Unique Domain Finder":
-    st.markdown(
-        """
-        <div class="page-header-wrap">
-            <h2 class="page-main-title">🌐 Unique Backlink Domain Finder</h2>
-            <p class="page-sub-desc">Multiple URLs ko root domain ke hisab se group karein aur unique domains ya duplicate URLs export karein.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    ui_layout.render_inner_hero(
+        icon="🌐",
+        title="Unique Backlink Domain Finder",
+        subtitle="Multiple URLs ko root domain ke hisab se group karein aur unique domains ya duplicate URLs export karein.",
+        eyebrow="DOMAIN INTELLIGENCE",
+        tone="amber",
+        badge="● Root Grouping",
     )
     with st.container(border=True):
         in_tab1, in_tab2, in_tab3 = st.tabs(["✍️ Paste URLs", "📂 Upload CSV / TXT", "🔗 Import from Backlink Finder"])
@@ -1689,16 +1718,13 @@ elif page == "🌐 Unique Domain Finder":
 # 19A-2. PAGE: DOMAIN FILTER (Include / Exclude • TLD • Junk)
 # =========================================================
 elif page == "🧹 Domain Filter":
-    st.markdown(
-        """
-        <div class="page-header-wrap">
-            <div class="eyebrow">DOMAIN CLEANER • WHITELIST • BLACKLIST</div>
-            <h2 class="page-main-title">🧹 Domain Filter</h2>
-            <p class="page-sub-desc">URLs / domains ki list par <b>Include • Exclude • TLD • Junk</b> rules lagayein.
-            Kept aur Removed (wajah ke saath) dono lists alag export hoti hain.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    ui_layout.render_inner_hero(
+        icon="🧹",
+        title="Domain Filter",
+        subtitle="URLs / domains ki list par <b>Include • Exclude • TLD • Junk</b> rules lagayein. Kept aur Removed (wajah ke saath) dono lists alag export hoti hain.",
+        eyebrow="DOMAIN CLEANER • WHITELIST • BLACKLIST",
+        tone="amber",
+        badge="● Rule Engine",
     )
     with st.container(border=True):
         dfp_tab1, dfp_tab2, dfp_tab3 = st.tabs(["✍️ Paste URLs / Domains", "📂 Upload CSV / TXT", "🔗 Import from Session"])
@@ -1844,15 +1870,13 @@ elif page == "🧹 Domain Filter":
 # 19B. PAGE: KEYWORD RESEARCH
 # =========================================================
 elif page == "🔑 Keyword Research":
-    st.markdown(
-        """
-        <div class="page-header-wrap">
-            <div class="eyebrow">KEYWORD &amp; INTENT INTELLIGENCE</div>
-            <h2 class="page-main-title">🔑 Keyword Research &amp; On-Page Analyzer</h2>
-            <p class="page-sub-desc">Seed keyword se long-tail ideas nikaalein ya kisi page URL se keyword density aur intent analyze karein.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    ui_layout.render_inner_hero(
+        icon="🔑",
+        title="Keyword Research & On-Page Analyzer",
+        subtitle="Seed keyword se long-tail ideas nikaalein ya kisi page URL se keyword density aur intent analyze karein.",
+        eyebrow="KEYWORD & INTENT INTELLIGENCE",
+        tone="teal",
+        badge="● Live Analyzer",
     )
     with st.container(border=True):
         kw_tab1, kw_tab2 = st.tabs(["💡 Seed Keyword & Autocomplete", "📄 On-Page URL Keyword Extractor"])
@@ -1917,15 +1941,13 @@ elif page == "🔑 Keyword Research":
 # 19C. PAGE: COMPETITOR ANALYSIS
 # =========================================================
 elif page == "⚔️ Competitor Analysis":
-    st.markdown(
-        """
-        <div class="page-header-wrap">
-            <div class="eyebrow">COMPETITIVE INTELLIGENCE</div>
-            <h2 class="page-main-title">⚔️ Competitor SEO &amp; Backlink Gap Analysis</h2>
-            <p class="page-sub-desc">Apni website ko competitors ke saath compare karein: On-Page SEO Health Score, content length aur missing backlinks.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    ui_layout.render_inner_hero(
+        icon="⚔️",
+        title="Competitor SEO & Backlink Gap Analysis",
+        subtitle="Apni website ko competitors ke saath compare karein: On-Page SEO Health Score, content length aur missing backlinks.",
+        eyebrow="COMPETITIVE INTELLIGENCE",
+        tone="indigo",
+        badge="● Comparison Suite",
     )
     with st.container(border=True):
         c_tab1, c_tab2 = st.tabs(["📊 Side-by-Side On-Page & Technical Audit", "🔗 Backlink & Anchor Gap"])
@@ -1979,15 +2001,13 @@ elif page == "⚔️ Competitor Analysis":
 # 19D. PAGE: EMAIL EXTRACTION (V2.4 Pro Layout — slow & deep)
 # =========================================================
 elif page == "📧 Email Extraction":
-    st.markdown(
-        """
-        <div class="page-header-wrap">
-            <h2 class="page-main-title">Email Extraction › Deep Email Extractor &amp; Crawler</h2>
-            <p class="page-sub-desc">Target URLs to extract verified email addresses using Playwright &amp; smart scraping —
-            <b>Homepage • Contact • Terms • Privacy • About • Advertise</b> pages ek ek karke scan hote hain.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    ui_layout.render_inner_hero(
+        icon="✉️",
+        title="Deep Email Extractor & Crawler",
+        subtitle="Target URLs se verified email addresses extract karein — <b>Homepage • Contact • Terms • Privacy • About • Advertise</b> pages ek ek karke scan hote hain.",
+        eyebrow="EMAIL EXTRACTION • CORE TOOL",
+        tone="green",
+        badge="● Deep Scanner",
     )
 
     urls, backlink_map = [], {}
@@ -2344,14 +2364,13 @@ elif page == "📧 Email Extraction":
 # 19D-1. PAGE: EMAIL FILTERS & MULTI-SELECT ORGANIZER
 # =========================================================
 elif page == "🧰 Email Filters":
-    st.markdown(
-        """
-        <div class="ef-head">
-            <div class="ef-crumb">Email Filters <span class="sep">›</span> Spreadsheet &amp; Contact Filter Matrix</div>
-            <p class="page-sub-desc">Extracted emails ko website-wise filter, sort, search aur manually select karein — phir sirf selected emails export / copy karein.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    ui_layout.render_inner_hero(
+        icon="🧰",
+        title="Email Filters & Contact Filter Matrix",
+        subtitle="Extracted emails ko website-wise filter, sort, search aur manually select karein — phir sirf selected emails export / copy karein.",
+        eyebrow="SPREADSHEET MATRIX",
+        tone="purple",
+        badge="● Interactive Grid",
     )
 
     # Page-level button colours (green primary = Export), like the reference design.
@@ -3048,15 +3067,13 @@ elif page == "🧰 Email Filters":
 # 19E. PAGE: PROFESSIONAL TOXIC BACKLINK AUDIT & DA/PA (V18.0)
 # =========================================================
 elif page == "🛡️ Toxic Backlink Audit":
-    st.markdown(
-        """
-        <div class="page-header-wrap">
-            <div class="eyebrow">MOZ / AHREFS / SEMRUSH GRADE AUDIT</div>
-            <h2 class="page-main-title">🛡️ Toxic Backlink Risk, DA/PA &amp; Spam Score Audit</h2>
-            <p class="page-sub-desc">Live crawl + multi-signal toxicity calibration: <b>URL, Title, Anchor Text, Spam Score %, DA, PA, Link Type (DoFollow/NoFollow)</b> aur Google Disavow file.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    ui_layout.render_inner_hero(
+        icon="🛡️",
+        title="Toxic Backlink Risk, DA/PA & Spam Score Audit",
+        subtitle="Live crawl + multi-signal toxicity calibration: <b>URL, Title, Anchor Text, Spam Score %, DA, PA, Link Type</b> aur Google Disavow file.",
+        eyebrow="MOZ / AHREFS / SEMRUSH GRADE AUDIT",
+        tone="red",
+        badge="● Risk Scanner",
     )
     with st.container(border=True):
         tox_tab1, tox_tab2, tox_tab3 = st.tabs(["✍️ Paste Backlink URLs", "📂 Upload CSV / TXT", "🔗 Import from Backlink Finder"])
@@ -3160,15 +3177,13 @@ elif page == "🛡️ Toxic Backlink Audit":
 # 19F. PAGE: CONTENT GAP ANALYSIS
 # =========================================================
 elif page == "🧠 Content Gap Analysis":
-    st.markdown(
-        """
-        <div class="page-header-wrap">
-            <div class="eyebrow">TOPICAL AUTHORITY ENGINE</div>
-            <h2 class="page-main-title">🧠 Content &amp; Topic Gap Analysis</h2>
-            <p class="page-sub-desc">Apne page ko competitors ke saath compare karein aur missing topics/subtopics nikaalein.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    ui_layout.render_inner_hero(
+        icon="🧠",
+        title="Content & Topic Gap Analysis",
+        subtitle="Apne page ko competitors ke saath compare karein aur missing topics/subtopics nikaalein.",
+        eyebrow="TOPICAL AUTHORITY ENGINE",
+        tone="purple",
+        badge="● Topic Insights",
     )
     with st.container(border=True):
         cg_your_url = st.text_input("Your Page / Article URL", placeholder="https://yourwebsite.com/blog/seo-guide", key="cg_your_url")
@@ -3197,15 +3212,13 @@ elif page == "🧠 Content Gap Analysis":
 # 19G. PAGE: SERP HISTORY TRACKER
 # =========================================================
 elif page == "📈 SERP History Tracker":
-    st.markdown(
-        """
-        <div class="page-header-wrap">
-            <div class="eyebrow">RANKING MONITOR</div>
-            <h2 class="page-main-title">📈 Live SERP Position &amp; History Tracker</h2>
-            <p class="page-sub-desc">Target keyword ke liye apni domain ki live Top-30 SERP position check karein.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    ui_layout.render_inner_hero(
+        icon="📈",
+        title="Live SERP Position & History Tracker",
+        subtitle="Target keyword ke liye apni domain ki live Top-30 SERP position check karein.",
+        eyebrow="RANKING MONITOR",
+        tone="teal",
+        badge="● Top-30 Tracker",
     )
     with st.container(border=True):
         s1, s2 = st.columns(2)
@@ -3236,15 +3249,13 @@ elif page == "📈 SERP History Tracker":
 # 19H. PAGE: KEYWORD DIFFICULTY
 # =========================================================
 elif page == "🎯 Keyword Difficulty":
-    st.markdown(
-        """
-        <div class="page-header-wrap">
-            <div class="eyebrow">SERP COMPETITION INTELLIGENCE</div>
-            <h2 class="page-main-title">🎯 Keyword Difficulty (KD) Scoring</h2>
-            <p class="page-sub-desc">Top-10 SERP competitors aur competition difficulty score (0-100) calculate karein.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    ui_layout.render_inner_hero(
+        icon="🎯",
+        title="Keyword Difficulty (KD) Scoring",
+        subtitle="Top-10 SERP competitors aur competition difficulty score (0-100) calculate karein.",
+        eyebrow="SERP COMPETITION INTELLIGENCE",
+        tone="blue",
+        badge="● 0–100 Score",
     )
     with st.container(border=True):
         kd_kw_input = st.text_input("Enter Target Keyword", placeholder="e.g. buy high da backlinks", key="kd_kw_box")
@@ -3272,14 +3283,13 @@ elif page == "🎯 Keyword Difficulty":
 # 20. PAGE: REPORTS CENTER
 # =========================================================
 elif page == "📊 Reports Center":
-    st.markdown(
-        """
-        <div class="page-header-wrap">
-            <h2 class="page-main-title">📊 Reports Center</h2>
-            <p class="page-sub-desc">Access, download, or email all reports generated during this session.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    ui_layout.render_inner_hero(
+        icon="📊",
+        title="Reports Center",
+        subtitle="Access, download, or email all reports generated during this session.",
+        eyebrow="EXPORTS & REPORTING",
+        tone="indigo",
+        badge="● Multi-Format",
     )
     with st.container(border=True):
         has_any = False
@@ -3338,15 +3348,13 @@ elif page == "📊 Reports Center":
 # 21. PAGE: SCAN HISTORY
 # =========================================================
 elif page == "🕒 Scan History":
-    st.markdown(
-        """
-        <div class="page-header-wrap">
-            <div class="eyebrow">ACTIVITY LOG</div>
-            <h2 class="page-main-title">🕒 Scan History &amp; Analytics</h2>
-            <p class="page-sub-desc">Har scan ka record — filter, search, analytics aur export.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    ui_layout.render_inner_hero(
+        icon="🕒",
+        title="Scan History & Analytics",
+        subtitle="Har scan ka record — filter, search, analytics aur export.",
+        eyebrow="ACTIVITY LOG",
+        tone="blue",
+        badge="● Persistent Log",
     )
     hist = pd.DataFrame(st.session_state.scan_history)
     if hist.empty:
@@ -3377,14 +3385,13 @@ elif page == "🕒 Scan History":
 # 22. PAGE: SETTINGS & 1-CLICK EMAIL CONFIGURATION
 # =========================================================
 elif page == "⚙️ Settings":
-    st.markdown(
-        """
-        <div class="page-header-wrap">
-            <h2 class="page-main-title">⚙️ Settings &amp; Default Sender Email Setup</h2>
-            <p class="page-sub-desc">Ek dafa apni Sender Email aur App Password save karein — phir har report mein sirf Customer ki Email daal kar send karein.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    ui_layout.render_inner_hero(
+        icon="⚙️",
+        title="Settings & Default Sender Email Setup",
+        subtitle="Ek dafa apni Sender Email aur App Password save karein — phir har report mein sirf Customer ki Email daal kar send karein.",
+        eyebrow="CONFIGURATION & SMTP",
+        tone="indigo",
+        badge="● Workspace Config",
     )
     with st.container(border=True):
         st.markdown("### ✉️ Default Sender SMTP Configuration (1-Click Customer Reporting)")
@@ -3431,15 +3438,13 @@ elif page == "⚙️ Settings":
 # 23. PAGE: CRAWL QUEUE (SQLite-backed bulk URL jobs)
 # =========================================================
 elif page == "📋 Crawl Queue":
-    st.markdown(
-        """
-        <div class="page-header-wrap">
-            <div class="eyebrow">PERSISTENT SQLITE QUEUE • GITHUB ACTIONS RUNNER</div>
-            <h2 class="page-main-title">📋 Crawl Queue</h2>
-            <p class="page-sub-desc">1 ya 100+ URLs queue mein add karein. GitHub Actions Pending jobs ko serially process karega; status isi SQLite database mein save rahega.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    ui_layout.render_inner_hero(
+        icon="📋",
+        title="Crawl Queue",
+        subtitle="1 ya 100+ URLs queue mein add karein. GitHub Actions Pending jobs ko serially process karega; status isi SQLite database mein save rahega.",
+        eyebrow="PERSISTENT SQLITE QUEUE • GITHUB ACTIONS RUNNER",
+        tone="purple",
+        badge="● Actions Runner",
     )
     init_crawler_db()
     rcfg = load_repo_config()
@@ -3795,17 +3800,13 @@ elif page == "📋 Crawl Queue":
 # 24. PAGE: CRAWL DATABASE (GitHub Actions ka data — New / Old, filter, export)
 # =========================================================
 elif page == "🗄️ Crawl Database":
-    st.markdown(
-        """
-        <div class="page-header-wrap">
-            <div class="eyebrow">AUTOMATED CRAWLER • DATABASE VIEW</div>
-            <h2 class="page-main-title">🗄️ Crawl Database</h2>
-            <p class="page-sub-desc">GitHub Actions ka crawler jo data database mein save karta hai wo yahan dikhta hai —
-            <b>New</b> (latest run mein pehli dafa mila) aur <b>Old</b> (pehle se maujood) alag alag, timestamp ke sath.
-            Filter karein, export karein, ya "Load into session" se baqi tools (Email Filters, Domain Filter...) mein bhejein.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    ui_layout.render_inner_hero(
+        icon="🗄️",
+        title="Crawl Database",
+        subtitle="GitHub Actions ka crawler jo data database mein save karta hai wo yahan dikhta hai — <b>New</b> aur <b>Old</b> alag alag, timestamp ke sath. Filter karein, export karein, ya session mein load karein.",
+        eyebrow="AUTOMATED CRAWLER • DATABASE VIEW",
+        tone="teal",
+        badge="● SQLite Live",
     )
     init_crawler_db()
     _counts = db_counts()
@@ -4175,16 +4176,13 @@ elif page == "🗄️ Crawl Database":
 # 24. PAGE: BACKUP & REPO (manual control — sync • workflow trigger • Google Drive backup)
 # =========================================================
 elif page == "☁️ Backup & Repo":
-    st.markdown(
-        """
-        <div class="page-header-wrap">
-            <div class="eyebrow">MANUAL CONTROL • NOTHING UPLOADS AUTOMATICALLY</div>
-            <h2 class="page-main-title">☁️ Backup &amp; Repo Control</h2>
-            <p class="page-sub-desc">Database size check, repository configuration, workflow ko manually chalana aur
-            <b>sirf zaroorat par</b> Google Drive par backup — sab yahan se, button dabane par.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    ui_layout.render_inner_hero(
+        icon="☁️",
+        title="Backup & Repo Control",
+        subtitle="Database size check, repository configuration, workflow ko manually chalana aur <b>sirf zaroorat par</b> Google Drive par backup — sab yahan se.",
+        eyebrow="MANUAL CONTROL • NOTHING UPLOADS AUTOMATICALLY",
+        tone="green",
+        badge="● GitHub Sync",
     )
     rcfg = load_repo_config()
 
