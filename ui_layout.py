@@ -243,10 +243,10 @@ div[data-testid="stMetric"] [data-testid="stMetricLabel"] { color: __MUTED__ !im
 
 /* ---------- Buttons ---------- */
 .main div.stButton > button[kind="primary"] {
-    background: linear-gradient(90deg, #4f46e5, #7c3aed) !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
+    background: linear-gradient(100deg, #0f9f91, #0d9488) !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
     border: none !important; border-radius: 10px !important; font-weight: 650 !important; box-shadow: none !important;
 }
-.main div.stButton > button[kind="primary"]:hover { filter: brightness(1.06); transform: none !important; box-shadow: 0 4px 14px rgba(79,70,229,.28) !important; }
+.main div.stButton > button[kind="primary"]:hover { filter: brightness(1.06); transform: none !important; box-shadow: 0 4px 14px rgba(13,148,136,.28) !important; }
 .main div.stButton > button[kind="secondary"] {
     background: __CARD__ !important; border: 1px solid __BORDER__ !important; border-radius: 10px !important;
     color: __TEXT__ !important; -webkit-text-fill-color: __TEXT__ !important; box-shadow: none !important; font-weight: 600 !important;
@@ -405,9 +405,9 @@ _THEMES = {
         "MUTED": "#64748b", "ACCENT": "#4f46e5", "ACCENT_SOFT": "#eef2ff", "HOVER": "#f1f5f9", "SHADOW": "rgba(15,23,42,.05)",
     },
     "Dark": {
-        # Deep navy workspace with brighter blue accents and readable layered surfaces.
-        "BG": "#081426", "SIDEBAR": "#0b1b30", "CARD": "#10233d", "BORDER": "#1e3857", "TEXT": "#e7f0fb",
-        "MUTED": "#9bb0c9", "ACCENT": "#38bdf8", "ACCENT_SOFT": "rgba(56,189,248,.14)", "HOVER": "rgba(96,165,250,.12)", "SHADOW": "rgba(0,0,0,.32)",
+        # Premium Midnight Slate + Deep Teal workspace.
+        "BG": "#0b151c", "SIDEBAR": "#101e27", "CARD": "#172832", "BORDER": "#2a414b", "TEXT": "#e8f1f2",
+        "MUTED": "#9bb0b5", "ACCENT": "#2dd4bf", "ACCENT_SOFT": "rgba(45,212,191,.14)", "HOVER": "rgba(45,212,191,.09)", "SHADOW": "rgba(0,0,0,.34)",
     },
 }
 
