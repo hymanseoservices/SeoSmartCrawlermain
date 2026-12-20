@@ -166,25 +166,26 @@ def apply_theme(theme_mode: str):
         main_btn_text = "#1e293b"
         main_btn_border = "#cbd5e1"
     else:
-        bg_main = "radial-gradient(circle at 18% 12%, #0e2242 0%, #07101f 48%, #050b14 100%)"
-        bg_sidebar = "linear-gradient(180deg, #091324 0%, #060d19 100%)"
-        bg_card = "linear-gradient(180deg, rgba(13, 25, 46, 0.92) 0%, rgba(9, 18, 34, 0.96) 100%)"
-        border_col = "#1f3a60"
-        border_glow = "rgba(56, 189, 248, 0.34)"
-        text_primary = "#f8fafc"
-        text_secondary = "#cbd5e1"
-        pill_bg = "rgba(37, 99, 235, 0.24)"
-        pill_text = "#7dd3fc"
-        input_bg = "#0a1629"
-        sec_btn_bg = "linear-gradient(135deg, rgba(23, 42, 74, 0.88) 0%, rgba(15, 29, 54, 0.94) 100%)"
-        sec_btn_text = "#f1f5f9"
-        sec_btn_border = "rgba(56, 189, 248, 0.38)"
-        placeholder_col = "#94a3b8"
-        nav_idle_bg = "rgba(30, 58, 138, 0.18)"
-        nav_idle_border = "rgba(59, 130, 246, 0.20)"
-        main_btn_bg = "linear-gradient(135deg, #334b70 0%, #263d60 100%)"
-        main_btn_text = "#eaf2ff"
-        main_btn_border = "#58769f"
+        # Professional SEMrush-inspired charcoal surfaces with warm orange accents.
+        bg_main = "radial-gradient(ellipse at 50% 0%, #292522 0%, #1b1a19 42%, #151515 100%)"
+        bg_sidebar = "linear-gradient(180deg, #20201f 0%, #191918 100%)"
+        bg_card = "linear-gradient(180deg, rgba(42, 40, 38, 0.98) 0%, rgba(34, 33, 31, 0.98) 100%)"
+        border_col = "#49433e"
+        border_glow = "rgba(255, 115, 65, 0.24)"
+        text_primary = "#f7f5f2"
+        text_secondary = "#d0c8c1"
+        pill_bg = "rgba(255, 100, 45, 0.16)"
+        pill_text = "#ff9a70"
+        input_bg = "#211f1d"
+        sec_btn_bg = "linear-gradient(135deg, #302d2a 0%, #262421 100%)"
+        sec_btn_text = "#f7f5f2"
+        sec_btn_border = "rgba(255, 130, 85, 0.30)"
+        placeholder_col = "#aaa19a"
+        nav_idle_bg = "rgba(255, 100, 45, 0.055)"
+        nav_idle_border = "rgba(255, 130, 85, 0.14)"
+        main_btn_bg = "linear-gradient(135deg, #f05a28 0%, #ff7a36 100%)"
+        main_btn_text = "#ffffff"
+        main_btn_border = "#ff986b"
 
     download_css = (
         _download_btn_css(1, "#059669", "#10b981", "#047857", "#059669", "110, 231, 183", "16, 185, 129")
@@ -434,7 +435,7 @@ def render_hero(version: str, plan_name: str):
         )
     with theme_col:
         dark_mode = st.toggle(
-            "🌙 Navy Theme",
+            "🌙 Dark Theme",
             value=current_theme == "Dark",
             key="header_dark_mode",
         )
