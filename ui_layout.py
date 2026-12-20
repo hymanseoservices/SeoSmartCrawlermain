@@ -150,7 +150,7 @@ section[data-testid="stSidebar"] .brand-box {
 section[data-testid="stSidebar"] .brand-box > span:first-child {
     display: inline-flex !important; align-items: center !important; justify-content: center !important;
     width: 39px !important; height: 39px !important; border-radius: 11px !important;
-    background: linear-gradient(135deg, #2563eb, #06b6d4) !important;
+    background: linear-gradient(135deg, #f05a28, #ff8a3d) !important;
     box-shadow: 0 5px 15px rgba(37,99,235,.22) !important;
 }
 section[data-testid="stSidebar"] .plan-pill {
@@ -164,7 +164,7 @@ section[data-testid="stSidebar"] div.stButton > button {
     min-height: 40px !important; transition: background .16s ease, border-color .16s ease, color .16s ease !important;
 }
 section[data-testid="stSidebar"] div.stButton > button[kind="primary"] {
-    background: linear-gradient(100deg, __ACCENT_SOFT__, rgba(37,99,235,.12)) !important;
+    background: linear-gradient(100deg, __ACCENT_SOFT__, rgba(255,100,45,.12)) !important;
     border-left: 3px solid __ACCENT__ !important;
     box-shadow: inset 0 0 0 1px __BORDER__ !important;
 }
@@ -402,12 +402,12 @@ hr { border-color: __BORDER__ !important; opacity: .8 !important; }
 _THEMES = {
     "Light": {
         "BG": "#f5f7fb", "SIDEBAR": "#ffffff", "CARD": "#ffffff", "BORDER": "#e2e8f0", "TEXT": "#0f172a",
-        "MUTED": "#64748b", "ACCENT": "#4f46e5", "ACCENT_SOFT": "#eef2ff", "HOVER": "#f1f5f9", "SHADOW": "rgba(15,23,42,.05)",
+        "MUTED": "#64748b", "ACCENT": "#f05a28", "ACCENT_SOFT": "#fff0e9", "HOVER": "#fff5f0", "SHADOW": "rgba(15,23,42,.05)",
     },
     "Dark": {
-        # Premium Graphite + Royal Violet workspace.
-        "BG": "#111318", "SIDEBAR": "#171923", "CARD": "#1e202b", "BORDER": "#353746", "TEXT": "#f3f2f8",
-        "MUTED": "#aaa9b8", "ACCENT": "#a78bfa", "ACCENT_SOFT": "rgba(167,139,250,.16)", "HOVER": "rgba(167,139,250,.10)", "SHADOW": "rgba(0,0,0,.38)",
+        # SEMrush-inspired charcoal workspace with vivid orange accents.
+        "BG": "#151515", "SIDEBAR": "#1d1d1d", "CARD": "#242424", "BORDER": "#3a3937", "TEXT": "#f7f5f2",
+        "MUTED": "#b8b2ac", "ACCENT": "#ff642d", "ACCENT_SOFT": "rgba(255,100,45,.16)", "HOVER": "rgba(255,100,45,.10)", "SHADOW": "rgba(0,0,0,.38)",
     },
 }
 
@@ -424,7 +424,7 @@ _PHASE4_CSS = """
     transition: border-color .16s ease, box-shadow .16s ease !important;
 }
 .main [data-testid="stVerticalBlockBorderWrapper"]:hover {
-    border-color: rgba(167,139,250,.38) !important; box-shadow: 0 7px 22px __SHADOW__ !important;
+    border-color: rgba(255,100,45,.38) !important; box-shadow: 0 7px 22px __SHADOW__ !important;
 }
 .main [data-testid="stVerticalBlockBorderWrapper"] h1,
 .main [data-testid="stVerticalBlockBorderWrapper"] h2,
@@ -608,10 +608,10 @@ _PHASE6_CSS = """
 .main [data-testid="stButton"] button[kind="primary"],
 .main [data-testid="stFormSubmitButton"] button {
     min-height: 39px !important; border-radius: 9px !important;
-    background: linear-gradient(105deg, #6d28d9, #8b5cf6) !important;
-    border: 1px solid rgba(196,181,253,.24) !important;
+    background: linear-gradient(105deg, #f05a28, #ff7a36) !important;
+    border: 1px solid rgba(255,190,150,.30) !important;
     color: #fff !important; font-weight: 720 !important;
-    box-shadow: 0 4px 12px rgba(109,40,217,.18) !important;
+    box-shadow: 0 4px 12px rgba(240,90,40,.22) !important;
 }
 .main [data-testid="stButton"] button[kind="primary"]:hover,
 .main [data-testid="stFormSubmitButton"] button:hover {
