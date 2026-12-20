@@ -835,9 +835,89 @@ section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
 </style>
 """
 
+
+# Phase 10: dashboard metrics, result-table headers and expander consistency.
+_PHASE10_CSS = """
+<style>
+/* Metric cards: consistent hierarchy and subtle theme accent */
+.main [data-testid="stMetric"] {
+    padding: 13px 15px !important;
+    border: 1px solid __BORDER__ !important;
+    border-radius: 12px !important;
+    background: linear-gradient(145deg, __CARD__, __BG__) !important;
+    box-shadow: 0 4px 14px __SHADOW__ !important;
+}
+.main [data-testid="stMetricLabel"] {
+    color: __MUTED__ !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+}
+.main [data-testid="stMetricValue"] {
+    color: __TEXT__ !important;
+    font-size: clamp(20px, 2vw, 27px) !important;
+    font-weight: 820 !important;
+    letter-spacing: -.45px !important;
+}
+.main [data-testid="stMetricDelta"] {
+    font-size: 11px !important;
+    font-weight: 650 !important;
+}
+/* Result table headers and toolbar surfaces */
+.main [data-testid="stDataFrame"] [role="columnheader"],
+.main [data-testid="stDataEditor"] [role="columnheader"] {
+    font-weight: 750 !important;
+}
+.main [data-testid="stDataFrame"] canvas,
+.main [data-testid="stDataEditor"] canvas {
+    border-radius: 8px !important;
+}
+.main [data-testid="stDataFrame"] [data-testid="stElementToolbar"],
+.main [data-testid="stDataEditor"] [data-testid="stElementToolbar"] {
+    border-radius: 8px !important;
+}
+/* Expanders: cleaner summary row and readable expanded content */
+.main [data-testid="stExpander"] {
+    border: 1px solid __BORDER__ !important;
+    border-radius: 11px !important;
+    background: __CARD__ !important;
+    overflow: hidden !important;
+}
+.main [data-testid="stExpander"] details summary {
+    min-height: 40px !important;
+    padding: 8px 12px !important;
+    color: __TEXT__ !important;
+    font-size: 12.5px !important;
+    font-weight: 720 !important;
+}
+.main [data-testid="stExpander"] details summary:hover {
+    background: __HOVER__ !important;
+}
+.main [data-testid="stExpander"] details[open] summary {
+    border-bottom: 1px solid __BORDER__ !important;
+}
+.main [data-testid="stExpander"] details > div {
+    padding-top: 10px !important;
+}
+/* Keep captions and secondary table notes visually subordinate */
+.main [data-testid="stDataFrame"] + [data-testid="stCaptionContainer"],
+.main [data-testid="stDataEditor"] + [data-testid="stCaptionContainer"] {
+    margin-top: 3px !important;
+}
+@media (max-width: 640px) {
+    .main [data-testid="stMetric"] {
+        min-height: 82px !important;
+        padding: 10px 11px !important;
+    }
+    .main [data-testid="stMetricValue"] {
+        font-size: 20px !important;
+    }
+}
+</style>
+"""
+
 def apply_modern_theme(mode: str = "Light") -> None:
     """Screenshot-style look: clean sidebar, top bar, cards, buttons. Purani theme ke baad call karein."""
-    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS + _PHASE6_CSS + _PHASE7_CSS + _PHASE8_CSS + _PHASE9_CSS
+    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS + _PHASE6_CSS + _PHASE7_CSS + _PHASE8_CSS + _PHASE9_CSS + _PHASE10_CSS
     for key, value in _THEMES.get(mode, _THEMES["Light"]).items():
         css = css.replace(f"__{key}__", value)
     st.markdown(css, unsafe_allow_html=True)
