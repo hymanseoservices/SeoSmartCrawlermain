@@ -220,7 +220,27 @@ div[data-baseweb="input"] > div, div[data-baseweb="select"] > div, [data-testid=
 [data-testid="stTabs"] button[role="tab"] { font-weight: 600 !important; color: __MUTED__ !important; }
 [data-testid="stTabs"] button[aria-selected="true"] { color: __ACCENT__ !important; }
 [data-testid="stTabs"] [data-baseweb="tab-highlight"] { background-color: __ACCENT__ !important; }
-[data-testid="stDataFrame"] { border: 1px solid __BORDER__ !important; border-radius: 12px !important; box-shadow: none !important; }
+[data-testid="stDataFrame"], [data-testid="stDataEditor"] {
+    border: 1px solid __BORDER__ !important; border-radius: 12px !important;
+    overflow: hidden !important; box-shadow: 0 3px 14px __SHADOW__ !important;
+}
+[data-testid="stDataFrame"] [role="grid"], [data-testid="stDataEditor"] [role="grid"] {
+    background: __CARD__ !important; color: __TEXT__ !important;
+}
+[data-testid="stFileUploader"] section {
+    background: __CARD__ !important; border: 1px dashed __BORDER__ !important; border-radius: 12px !important;
+}
+[data-testid="stExpander"] {
+    background: __CARD__ !important; border: 1px solid __BORDER__ !important; border-radius: 12px !important;
+}
+[data-testid="stExpander"] summary { color: __TEXT__ !important; font-weight: 650 !important; }
+[data-testid="stCheckbox"] label, [data-testid="stRadio"] label,
+[data-testid="stToggle"] label, [data-testid="stSlider"] label { color: __TEXT__ !important; }
+[data-baseweb="popover"], [data-baseweb="menu"], [role="listbox"] {
+    background: __CARD__ !important; color: __TEXT__ !important; border-color: __BORDER__ !important;
+}
+[data-baseweb="popover"] li, [role="option"] { color: __TEXT__ !important; }
+[data-baseweb="popover"] li:hover, [role="option"]:hover { background: __HOVER__ !important; }
 [data-testid="stProgress"] [role="progressbar"] > div { background-color: __ACCENT__ !important; }
 .empty-state { border: 1px dashed __BORDER__ !important; border-radius: 14px !important; background: __CARD__ !important; }
 </style>
@@ -232,8 +252,9 @@ _THEMES = {
         "MUTED": "#64748b", "ACCENT": "#4f46e5", "ACCENT_SOFT": "#eef2ff", "HOVER": "#f1f5f9", "SHADOW": "rgba(15,23,42,.05)",
     },
     "Dark": {
-        "BG": "#0b1220", "SIDEBAR": "#0f172a", "CARD": "#111a2e", "BORDER": "#25324a", "TEXT": "#e2e8f0",
-        "MUTED": "#94a3b8", "ACCENT": "#818cf8", "ACCENT_SOFT": "rgba(99,102,241,.18)", "HOVER": "rgba(148,163,184,.12)", "SHADOW": "rgba(0,0,0,.35)",
+        # Deep navy workspace with brighter blue accents and readable layered surfaces.
+        "BG": "#081426", "SIDEBAR": "#0b1b30", "CARD": "#10233d", "BORDER": "#1e3857", "TEXT": "#e7f0fb",
+        "MUTED": "#9bb0c9", "ACCENT": "#38bdf8", "ACCENT_SOFT": "rgba(56,189,248,.14)", "HOVER": "rgba(96,165,250,.12)", "SHADOW": "rgba(0,0,0,.32)",
     },
 }
 
