@@ -486,6 +486,66 @@ _PHASE4_CSS = """
 """
 
 
+
+# Phase 7: spreadsheet, empty-state and results-toolbar polish.
+_PHASE7_CSS = """
+<style>
+/* Email Filters spreadsheet title and selection summary */
+.main .ef-card-title {
+    color: __TEXT__ !important; font-size: 15px !important;
+    font-weight: 800 !important; letter-spacing: -.2px !important;
+    padding: 11px 14px !important; margin: 3px 0 10px 0 !important;
+    border: 1px solid __BORDER__ !important; border-left: 3px solid __ACCENT__ !important;
+    border-radius: 10px !important; background: __CARD__ !important;
+}
+/* Helpful empty states instead of bare blank space */
+.main .empty-state {
+    text-align: center !important; padding: 38px 20px !important;
+    margin: 10px 0 16px 0 !important; border: 1px dashed __BORDER__ !important;
+    border-radius: 14px !important;
+    background: linear-gradient(145deg, __CARD__, __BG__) !important;
+}
+.main .empty-state h3 { color: __TEXT__ !important; margin: 8px 0 5px 0 !important; }
+.main .empty-state p { color: __MUTED__ !important; font-size: 12.5px !important; }
+/* Dataframe toolbar and result wrappers */
+.main [data-testid="stDataFrame"] [data-testid="stToolbar"],
+.main [data-testid="stDataEditor"] [data-testid="stToolbar"] {
+    background: __CARD__ !important;
+}
+.main [data-testid="stDataFrame"] button,
+.main [data-testid="stDataEditor"] button {
+    border-radius: 7px !important;
+}
+.main [data-testid="stDataFrame"] canvas,
+.main [data-testid="stDataEditor"] canvas {
+    border-radius: 8px !important;
+}
+/* Filter/search controls get consistent visual weight */
+.main [data-testid="stTextInput"] input,
+.main [data-testid="stTextArea"] textarea,
+.main [data-testid="stNumberInput"] input {
+    border-radius: 9px !important;
+}
+.main [data-baseweb="select"] > div {
+    border-radius: 9px !important;
+}
+/* Small helper captions and status chips */
+.main [data-testid="stCaptionContainer"] {
+    padding-top: 2px !important; padding-bottom: 2px !important;
+}
+.main [data-testid="stAlert"] [data-testid="stMarkdownContainer"] p {
+    font-size: 12.5px !important;
+}
+.main hr {
+    border-color: __BORDER__ !important; opacity: .85 !important;
+}
+@media (max-width: 760px) {
+    .main .empty-state { padding: 26px 13px !important; }
+    .main .ef-card-title { font-size: 13px !important; padding: 9px 11px !important; }
+}
+</style>
+"""
+
 # Phase 6: detailed tool-page workspace styling (visual-only; no workflow changes).
 _PHASE6_CSS = """
 <style>
@@ -644,7 +704,7 @@ _PHASE5_CSS = """
 """
 def apply_modern_theme(mode: str = "Light") -> None:
     """Screenshot-style look: clean sidebar, top bar, cards, buttons. Purani theme ke baad call karein."""
-    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS + _PHASE6_CSS
+    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS + _PHASE6_CSS + _PHASE7_CSS
     for key, value in _THEMES.get(mode, _THEMES["Light"]).items():
         css = css.replace(f"__{key}__", value)
     st.markdown(css, unsafe_allow_html=True)
