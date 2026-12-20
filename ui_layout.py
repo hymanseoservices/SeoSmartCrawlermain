@@ -138,34 +138,47 @@ html, body, .stApp, .stAppViewContainer, [data-testid="stAppViewContainer"],
 /* Brand & sidebar layout */
 .brand-box {
     display: flex !important; align-items: center !important; gap: 11px !important;
-    padding: 8px 6px 12px 6px !important; margin: 0 0 8px 0 !important;
+    padding: 8px 7px 14px 7px !important; margin: 0 0 10px 0 !important;
+    border-bottom: 1px solid var(--sidebar-divider, rgba(148,163,184,.2)) !important;
 }
 .brand-rocket-emblem {
     flex: 0 0 40px; width: 40px; height: 40px; border-radius: 12px;
     display: inline-flex; align-items: center; justify-content: center;
-    font-size: 21px;
+    font-size: 20px; box-shadow: 0 5px 14px rgba(37,99,235,.16);
 }
 .brand-meta { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
-.brand-title-line { font-size: 15.5px; font-weight: 800; letter-spacing: -0.3px; }
-.brand-sub-line { display: inline-flex; align-items: center; gap: 6px; font-size: 14.5px; font-weight: 800; margin-top: 1px; }
+.brand-title-line { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 800; letter-spacing: -0.35px; white-space: nowrap; }
+.brand-sub-line { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 600; letter-spacing: .2px; margin-top: 4px; opacity: .78; }
 .ver-badge {
     display: inline-flex !important; align-items: center !important;
-    padding: 2px 7px !important; border-radius: 999px !important;
-    font-size: 10px !important; font-weight: 800 !important;
+    padding: 2px 6px !important; border-radius: 999px !important;
+    font-size: 9px !important; font-weight: 800 !important; line-height: 1.25 !important;
 }
 .sidebar-section-label {
-    font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.9px;
-    padding: 10px 10px 4px 10px; margin-top: 4px;
+    font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;
+    padding: 11px 9px 5px 9px; margin-top: 7px;
     display: flex; align-items: center; gap: 6px;
 }
-section[data-testid="stSidebar"] { min-width: 264px !important; max-width: 264px !important; }
-section[data-testid="stSidebar"] > div { padding: 0.95rem 0.78rem 1.2rem 0.78rem !important; }
-section[data-testid="stSidebar"] div.stButton { margin: 2px 0 !important; }
+section[data-testid="stSidebar"] { min-width: 276px !important; max-width: 276px !important; }
+section[data-testid="stSidebar"] > div { padding: 0.78rem 0.72rem 1rem 0.72rem !important; }
+section[data-testid="stSidebar"] div.stButton { margin: 1px 0 !important; }
 section[data-testid="stSidebar"] div.stButton > button {
-    width: 100% !important; min-height: 38px !important; padding: 6px 11px !important;
-    border-radius: 10px !important; justify-content: flex-start !important; text-align: left !important;
-    font-size: 13px !important; font-weight: 600 !important; box-shadow: none !important;
-    transition: all 0.15s ease !important;
+    width: 100% !important; min-height: 35px !important; padding: 5px 10px !important;
+    border-radius: 9px !important; justify-content: flex-start !important; text-align: left !important;
+    font-size: 12.5px !important; font-weight: 600 !important; box-shadow: none !important;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease !important;
+}
+section[data-testid="stSidebar"] [data-testid="stExpander"] {
+    margin: 5px 0 2px !important; overflow: hidden !important;
+}
+section[data-testid="stSidebar"] [data-testid="stExpander"] summary {
+    min-height: 36px !important; padding: 0 10px !important; font-size: 12.5px !important;
+}
+section[data-testid="stSidebar"] [data-testid="stExpander"] details > div {
+    padding: 2px 8px 8px !important;
+}
+section[data-testid="stSidebar"] [data-testid="stExpander"] details > div [data-testid="stVerticalBlock"] {
+    gap: .25rem !important;
 }
 
 /* Top bar */
@@ -309,6 +322,7 @@ section[data-testid="stSidebar"] {
     box-shadow: 2px 0 18px rgba(15, 23, 42, 0.04) !important;
 }
 section[data-testid="stSidebar"] > div { background: #ffffff !important; }
+.brand-box { --sidebar-divider: #e2e8f0; }
 .brand-rocket-emblem { background: #eef2ff; border: 1px solid #c7d2fe; color: #4f46e5; }
 .brand-title-line, .brand-sub-line { color: #0f172a !important; }
 .ver-badge { background: #eef2ff !important; color: #4f46e5 !important; border: 1px solid #c7d2fe !important; }
@@ -318,11 +332,14 @@ section[data-testid="stSidebar"] div.stButton > button[kind="secondary"] {
     border: 1px solid transparent !important;
 }
 section[data-testid="stSidebar"] div.stButton > button[kind="secondary"]:hover {
-    background: #f1f5f9 !important; color: #0f172a !important; -webkit-text-fill-color: #0f172a !important;
+    background: #f1f5f9 !important; color: #312e81 !important; -webkit-text-fill-color: #312e81 !important;
+    border-color: #e0e7ff !important; transform: translateX(1px);
 }
 section[data-testid="stSidebar"] div.stButton > button[kind="primary"] {
-    background: #eef2ff !important; color: #4f46e5 !important; -webkit-text-fill-color: #4f46e5 !important;
-    border: 1px solid #c7d2fe !important; font-weight: 700 !important;
+    background: linear-gradient(90deg, #eef2ff, #f5f3ff) !important;
+    color: #4338ca !important; -webkit-text-fill-color: #4338ca !important;
+    border: 1px solid #c7d2fe !important; box-shadow: inset 3px 0 #4f46e5 !important;
+    font-weight: 700 !important;
 }
 section[data-testid="stSidebar"] [data-testid="stExpander"] {
     background: #f8fafc !important; border: 1px solid #e2e8f0 !important; border-radius: 12px !important;
@@ -539,23 +556,28 @@ section[data-testid="stSidebar"] {
     box-shadow: 4px 0 28px rgba(0, 0, 0, 0.45) !important;
 }
 section[data-testid="stSidebar"] > div { background: transparent !important; }
+.brand-box { --sidebar-divider: rgba(91,116,158,.28); }
 .brand-rocket-emblem { background: linear-gradient(135deg, rgba(14,165,233,0.22), rgba(124,58,237,0.32)); border: 1px solid rgba(56,189,248,0.42); box-shadow: 0 0 22px rgba(37,99,235,0.40); }
 .brand-title-line, .brand-sub-line { color: #ffffff !important; }
 .ver-badge { background: linear-gradient(90deg, #0ea5e9, #2563eb) !important; color: #ffffff !important; }
 .sidebar-section-label { color: #6b84ad !important; border-top: 1px solid rgba(30, 53, 95, 0.65); }
 section[data-testid="stSidebar"] div.stButton > button[kind="secondary"] {
-    background: transparent !important; color: #b7c8e6 !important; -webkit-text-fill-color: #b7c8e6 !important; border: 1px solid transparent !important;
+    background: rgba(148,163,184,.025) !important; color: #b7c8e6 !important;
+    -webkit-text-fill-color: #b7c8e6 !important; border: 1px solid transparent !important;
 }
 section[data-testid="stSidebar"] div.stButton > button[kind="secondary"]:hover {
-    background: rgba(29, 78, 216, 0.18) !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
+    background: rgba(99,102,241,.14) !important; color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important; border-color: rgba(129,140,248,.24) !important;
+    transform: translateX(1px);
 }
 section[data-testid="stSidebar"] div.stButton > button[kind="primary"] {
-    background: linear-gradient(90deg, #0ea5e9 0%, #2563eb 100%) !important;
-    border: 1px solid rgba(125,211,252,0.45) !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
-    box-shadow: 0 6px 20px rgba(14,165,233,0.38) !important;
+    background: linear-gradient(90deg, rgba(79,70,229,.35), rgba(99,102,241,.18)) !important;
+    border: 1px solid rgba(129,140,248,.38) !important; color: #f8faff !important;
+    -webkit-text-fill-color: #f8faff !important;
+    box-shadow: inset 3px 0 #818cf8, 0 3px 12px rgba(49,46,129,.2) !important;
 }
 section[data-testid="stSidebar"] [data-testid="stExpander"] { background: rgba(12, 24, 48, 0.92) !important; border: 1px solid #1e355f !important; border-radius: 13px !important; }
-section[data-testid="stSidebar"] [data-testid="stExpander"] summary { color: #e2eeff !important; }
+section[data-testid="stSidebar"] [data-testid="stExpander"] summary { color: #e2eeff !important; font-weight: 700 !important; }
 .sidebar-pro-card { background: linear-gradient(155deg, rgba(37,99,235,0.24), rgba(124,58,237,0.24)); border: 1px solid rgba(99,102,241,0.45); }
 .sidebar-pro-title { color: #ffffff; }
 .sidebar-pro-sub { color: #b8c9e8; }

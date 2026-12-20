@@ -947,11 +947,15 @@ with st.sidebar:
         <div class="brand-box">
             <span class="brand-rocket-emblem">🚀</span>
             <span class="brand-meta">
-                <span class="brand-title-line">SEO Smart</span>
-                <span class="brand-sub-line">Crawler <span class="ver-badge">V{VERSION}</span></span>
+                <span class="brand-title-line">SEO Smart Crawler <span class="ver-badge">V{VERSION}</span></span>
+                <span class="brand-sub-line">SEO WORKSPACE</span>
             </span>
         </div>
         """,
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        '<div class="sidebar-section-label">SEO Tools</div>',
         unsafe_allow_html=True,
     )
     nav_items = [
@@ -961,6 +965,8 @@ with st.sidebar:
         ("🧹 Domain Filter", "🧹  Domain Filter"),
         ("📧 Email Extraction", "📧  Email Extraction"),
         ("🧰 Email Filters", "🧰  Email Filters"),
+    ]
+    workspace_nav_items = [
         ("📋 Crawl Queue", "📋  Crawl Queue"),
         ("🗄️ Crawl Database", "🗄️  Crawl Database"),
         ("☁️ Backup & Repo", "☁️  Backup & Repo"),
@@ -980,7 +986,7 @@ with st.sidebar:
     ]
     valid_pages = {
         page_key
-        for page_key, _button_label in nav_items + advanced_nav_items + utility_nav_items
+        for page_key, _button_label in nav_items + advanced_nav_items + workspace_nav_items + utility_nav_items
     }
     if st.session_state.active_page not in valid_pages:
         st.session_state.active_page = "🏠 Dashboard"
@@ -1010,7 +1016,20 @@ with st.sidebar:
                 st.rerun()
 
     st.markdown(
-        '<div class="sidebar-section-label">🛠️ Utilities</div>',
+        '<div class="sidebar-section-label">Workspace</div>',
+        unsafe_allow_html=True,
+    )
+    for page_key, btn_label in workspace_nav_items:
+        is_active = st.session_state.active_page == page_key
+        if st.button(
+            btn_label, key=f"nav_btn_{page_key}",
+            type="primary" if is_active else "secondary", use_container_width=True,
+        ):
+            st.session_state.active_page = page_key
+            st.rerun()
+
+    st.markdown(
+        '<div class="sidebar-section-label">Utilities</div>',
         unsafe_allow_html=True,
     )
     for page_key, btn_label in utility_nav_items:
@@ -1022,7 +1041,7 @@ with st.sidebar:
             st.session_state.active_page = page_key
             st.rerun()
     st.session_state.plan_tier = "Unlimited"
-    with st.expander("⚙️ Crawler Settings", expanded=True):
+    with st.expander("⚙️ Crawler Settings", expanded=False):
         delay = st.slider(
             "Request delay (seconds)", min_value=0.05, max_value=5.0,
             value=DEFAULT_DELAY, step=0.05, key="crawler_request_delay",
