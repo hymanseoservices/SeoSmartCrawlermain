@@ -484,9 +484,67 @@ _PHASE4_CSS = """
 .main [data-testid="stForm"] { box-shadow: 0 4px 16px __SHADOW__ !important; }
 </style>
 """
+
+# Phase 5: consistent visual hierarchy across every tool page.
+_PHASE5_CSS = """
+<style>
+/* Shared page title and description system across all tool pages */
+.main .page-header-wrap {
+    margin: 3px 0 18px 0 !important; padding: 0 0 13px 0 !important;
+    border-bottom: 1px solid __BORDER__ !important;
+}
+.main .page-main-title, .main .ef-crumb {
+    color: __TEXT__ !important; font-size: clamp(21px, 2vw, 27px) !important;
+    font-weight: 820 !important; letter-spacing: -.55px !important;
+}
+.main .page-sub-desc, .main .page-header-wrap p {
+    color: __MUTED__ !important; font-size: 13px !important;
+    line-height: 1.65 !important; max-width: 1050px !important;
+}
+/* Section headings and descriptions */
+.main h1, .main h2, .main h3 {
+    color: __TEXT__ !important; letter-spacing: -.25px !important;
+}
+.main h2 { font-size: 20px !important; font-weight: 780 !important; margin-bottom: 10px !important; }
+.main h3 { font-size: 16px !important; font-weight: 740 !important; margin-bottom: 8px !important; }
+.main [data-testid="stMarkdownContainer"] p { line-height: 1.55 !important; }
+/* Keep columns and multi-step layouts readable on narrower screens */
+.main [data-testid="stHorizontalBlock"] { align-items: stretch !important; }
+.main [data-testid="column"] { min-width: 0 !important; }
+.main [data-testid="stVerticalBlock"] { gap: .72rem !important; }
+/* Page-level metrics and summary strips */
+.main [data-testid="stMetric"] {
+    min-height: 96px !important; display: flex !important; flex-direction: column !important;
+    justify-content: center !important; overflow: hidden !important;
+}
+.main [data-testid="stMetricLabel"] p { color: __MUTED__ !important; font-size: 12px !important; font-weight: 650 !important; }
+.main [data-testid="stMetricDelta"] { font-size: 11px !important; }
+/* Consistent results tables and data tools */
+.main [data-testid="stDataFrame"], .main [data-testid="stDataEditor"] {
+    width: 100% !important; max-width: 100% !important; margin: 5px 0 12px 0 !important;
+}
+.main [data-testid="stDataFrame"] [role="gridcell"],
+.main [data-testid="stDataEditor"] [role="gridcell"] { font-size: 12.5px !important; }
+/* Inputs inside page panels inherit a predictable width */
+.main [data-testid="stTextInput"], .main [data-testid="stTextArea"],
+.main [data-testid="stSelectbox"], .main [data-testid="stMultiSelect"],
+.main [data-testid="stNumberInput"], .main [data-testid="stDateInput"],
+.main [data-testid="stTimeInput"], .main [data-testid="stFileUploader"] {
+    width: 100% !important; min-width: 0 !important;
+}
+/* Subtle distinction between primary task and supporting controls */
+.main [data-testid="stForm"] > div { gap: .7rem !important; }
+.main [data-testid="stExpander"] details summary p { font-size: 13px !important; }
+.main [data-testid="stAlert"] p { line-height: 1.5 !important; }
+/* Compact footer/caption metadata */
+.main [data-testid="stCaptionContainer"] p {
+    color: __MUTED__ !important; font-size: 11.5px !important; line-height: 1.5 !important;
+}
+</style>
+"""
 def apply_modern_theme(mode: str = "Light") -> None:
     """Screenshot-style look: clean sidebar, top bar, cards, buttons. Purani theme ke baad call karein."""
-    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS
+    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS
     for key, value in _THEMES.get(mode, _THEMES["Light"]).items():
         css = css.replace(f"__{key}__", value)
     st.markdown(css, unsafe_allow_html=True)
