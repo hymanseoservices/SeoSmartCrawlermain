@@ -401,14 +401,14 @@ hr { border-color: __BORDER__ !important; opacity: .8 !important; }
 
 _THEMES = {
     "Light": {
-        # Modern SaaS Blue: bright white workspace with blue and cyan accents.
-        "BG": "#ffffff", "SIDEBAR": "#ffffff", "CARD": "#ffffff", "BORDER": "#dbeafe", "TEXT": "#102a56",
-        "MUTED": "#64748b", "ACCENT": "#1677f2", "ACCENT_SOFT": "#eaf3ff", "HOVER": "#f4f8ff", "SHADOW": "rgba(22,119,242,.09)",
+        # Midnight Graphite: deep navy surfaces with electric blue and violet accents.
+        "BG": "#081426", "SIDEBAR": "#071224", "CARD": "#101f36", "BORDER": "#263b5b", "TEXT": "#edf4ff",
+        "MUTED": "#9aacc7", "ACCENT": "#2878ff", "ACCENT_SOFT": "#172f55", "HOVER": "#142641", "SHADOW": "rgba(0,0,0,.28)",
     },
     "Dark": {
-        # Keep the clean white workspace in either theme setting.
-        "BG": "#ffffff", "SIDEBAR": "#ffffff", "CARD": "#ffffff", "BORDER": "#dbeafe", "TEXT": "#102a56",
-        "MUTED": "#64748b", "ACCENT": "#1677f2", "ACCENT_SOFT": "#eaf3ff", "HOVER": "#f4f8ff", "SHADOW": "rgba(22,119,242,.09)",
+        # Keep the selected Midnight Graphite look consistent in either setting.
+        "BG": "#081426", "SIDEBAR": "#071224", "CARD": "#101f36", "BORDER": "#263b5b", "TEXT": "#edf4ff",
+        "MUTED": "#9aacc7", "ACCENT": "#2878ff", "ACCENT_SOFT": "#172f55", "HOVER": "#142641", "SHADOW": "rgba(0,0,0,.28)",
     },
 }
 
@@ -1284,9 +1284,98 @@ div[data-baseweb="select"] > div:focus-within {
 </style>
 """
 
+# Phase 15: Midnight Graphite dashboard layout (visual-only; all existing tools remain intact).
+_PHASE15_CSS = """
+<style>
+/* Full deep-graphite workspace and sidebar. */
+html, body, .stApp, .stAppViewContainer, [data-testid="stAppViewContainer"],
+[data-testid="stMain"], [data-testid="stMainBlockContainer"],
+section[data-testid="stSidebar"], section[data-testid="stSidebar"] > div,
+[data-testid="stHeader"] {
+    background: #081426 !important; color: #edf4ff !important;
+}
+[data-testid="stHeader"] { border-bottom: 1px solid #1c3150 !important; }
+.main, .main p, .main li, .main label, .main h1, .main h2, .main h3,
+.main [data-testid="stMarkdownContainer"], .main [data-testid="stWidgetLabel"],
+section[data-testid="stSidebar"] { color: #edf4ff !important; }
+.main [data-testid="stCaptionContainer"], .main [data-testid="stCaptionContainer"] p { color: #9aacc7 !important; }
+/* Layered graphite panels, subtle borders and depth. */
+.main [data-testid="stVerticalBlockBorderWrapper"], .main [data-testid="stForm"],
+.main [data-testid="stExpander"], .main [data-testid="stDataFrame"], .main [data-testid="stDataEditor"] {
+    background: #101f36 !important; border-color: #263b5b !important;
+    box-shadow: 0 8px 24px rgba(0,0,0,.22) !important;
+}
+.main [data-testid="stMetric"] {
+    background: linear-gradient(145deg,#132944 0%,#102039 68%,#172c49 100%) !important;
+    border: 1px solid #294566 !important; border-top: 3px solid #2878ff !important;
+    border-radius: 15px !important; box-shadow: 0 8px 20px rgba(0,0,0,.18) !important;
+}
+.main [data-testid="stMetricValue"], .main [data-testid="stMetricLabel"],
+.main [data-testid="stMetricDelta"] { color: #edf4ff !important; -webkit-text-fill-color: #edf4ff !important; }
+/* Electric-blue primary actions and refined secondary controls. */
+.main div.stButton > button[kind="primary"], .main [data-testid="stFormSubmitButton"] button {
+    background: linear-gradient(105deg,#7138e8 0%,#246bfa 55%,#08b8e8 100%) !important;
+    color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
+    border: 1px solid #397cf5 !important; box-shadow: 0 5px 16px rgba(37,107,250,.25) !important;
+}
+.main div.stButton > button[kind="secondary"] {
+    background: #172a45 !important; color: #dceaff !important;
+    -webkit-text-fill-color: #dceaff !important; border: 1px solid #30496d !important;
+}
+.main [data-testid="stDownloadButton"] button {
+    background: #10364a !important; color: #42d8ed !important;
+    -webkit-text-fill-color: #42d8ed !important; border: 1px solid #17627c !important;
+}
+/* Sidebar brand, active navigation and user plan surfaces. */
+section[data-testid="stSidebar"] [data-testid="stVerticalBlockBorderWrapper"] {
+    background: #0d1c32 !important; border-color: #243a5c !important;
+}
+section[data-testid="stSidebar"] .brand-box {
+    background: linear-gradient(135deg,#14294a,#101c35) !important; border-color: #304a75 !important;
+}
+section[data-testid="stSidebar"] .brand-box > span:first-child {
+    background: linear-gradient(135deg,#7138e8,#087ff5) !important;
+    box-shadow: 0 5px 18px rgba(61,103,255,.28) !important;
+}
+section[data-testid="stSidebar"] .brand-title { color: #f2f6ff !important; }
+section[data-testid="stSidebar"] .ver-badge { color: #b9d4ff !important; background: #1b3558 !important; }
+section[data-testid="stSidebar"] div.stButton > button[kind="primary"] {
+    background: linear-gradient(100deg,#5930c7,#245ee8) !important;
+    color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
+    border: 1px solid #654ce5 !important; box-shadow: 0 4px 14px rgba(87,57,210,.2) !important;
+}
+section[data-testid="stSidebar"] div.stButton > button[kind="secondary"] {
+    background: transparent !important; color: #c1cee2 !important; -webkit-text-fill-color: #c1cee2 !important;
+}
+section[data-testid="stSidebar"] div.stButton > button[kind="secondary"]:hover { background: #142945 !important; color: #ffffff !important; }
+/* Dark inputs, dropdowns, tags, tabs, alerts and code areas. */
+div[data-baseweb="input"] > div, div[data-baseweb="textarea"] > div,
+div[data-baseweb="select"] > div, .main input, .main textarea {
+    background: #0b1a2e !important; color: #edf4ff !important;
+    -webkit-text-fill-color: #edf4ff !important; border-color: #304765 !important;
+}
+div[data-baseweb="input"] > div:focus-within, div[data-baseweb="textarea"] > div:focus-within,
+div[data-baseweb="select"] > div:focus-within {
+    border-color: #3985ff !important; box-shadow: 0 0 0 2px rgba(40,120,255,.22) !important;
+}
+.main [data-testid="stMultiSelect"] [data-baseweb="tag"] { background: #20375c !important; border: 1px solid #365b91 !important; }
+.main [data-testid="stMultiSelect"] [data-baseweb="tag"] span { color: #d8e8ff !important; }
+.main [data-testid="stTabs"] button[role="tab"] { color: #aebed5 !important; }
+.main [data-testid="stTabs"] button[role="tab"][aria-selected="true"] { background: #1b3558 !important; color: #80b6ff !important; }
+.main [data-testid="stTabs"] [data-baseweb="tab-highlight"] { background: #3985ff !important; }
+.main [data-testid="stProgress"] [role="progressbar"] > div { background: linear-gradient(90deg,#7138e8,#2878ff,#08b8e8) !important; }
+.main [data-testid="stAlert"] { background: #142945 !important; border-color: #34547e !important; color: #e4efff !important; }
+.main pre, .main [data-testid="stCode"] { background: #0a1729 !important; color: #d8e8ff !important; }
+.main hr, .main [data-testid="stDivider"] { border-color: #263b5b !important; }
+/* Data grid and charts retain legible contrast on the dark canvas. */
+.main [data-testid="stDataFrame"] *, .main [data-testid="stDataEditor"] * { color: #e3edfc !important; }
+.main svg text { fill: #c6d5eb !important; }
+</style>
+"""
+
 def apply_modern_theme(mode: str = "Light") -> None:
     """Screenshot-style look: clean sidebar, top bar, cards, buttons. Purani theme ke baad call karein."""
-    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS + _PHASE6_CSS + _PHASE7_CSS + _PHASE8_CSS + _PHASE9_CSS + _PHASE10_CSS + _PHASE11_CSS + _PHASE12_CSS + _PHASE13_CSS + _PHASE14_CSS
+    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS + _PHASE6_CSS + _PHASE7_CSS + _PHASE8_CSS + _PHASE9_CSS + _PHASE10_CSS + _PHASE11_CSS + _PHASE12_CSS + _PHASE13_CSS + _PHASE14_CSS + _PHASE15_CSS
     for key, value in _THEMES.get(mode, _THEMES["Light"]).items():
         css = css.replace(f"__{key}__", value)
     st.markdown(css, unsafe_allow_html=True)
