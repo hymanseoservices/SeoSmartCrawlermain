@@ -961,32 +961,59 @@ with st.sidebar:
         ("🧹 Domain Filter", "🧹  Domain Filter"),
         ("📧 Email Extraction", "📧  Email Extraction"),
         ("🧰 Email Filters", "🧰  Email Filters"),
+        ("📋 Crawl Queue", "📋  Crawl Queue"),
+        ("🗄️ Crawl Database", "🗄️  Crawl Database"),
+        ("☁️ Backup & Repo", "☁️  Backup & Repo"),
+        ("⚙️ Settings", "⚙️  Settings"),
+    ]
+    advanced_nav_items = [
         ("🔑 Keyword Research", "🔑  Keyword Research"),
         ("⚔️ Competitor Analysis", "⚔️  Competitor Analysis"),
         ("🛡️ Toxic Backlink Audit", "🛡️  Toxic Backlink Audit"),
         ("🧠 Content Gap Analysis", "🧠  Content Gap Analysis"),
         ("📈 SERP History Tracker", "📈  SERP History Tracker"),
         ("🎯 Keyword Difficulty", "🎯  Keyword Difficulty"),
+    ]
+    utility_nav_items = [
         ("📊 Reports Center", "📊  Reports Center"),
         ("🕒 Scan History", "🕒  Scan History"),
-        ("📋 Crawl Queue", "📋  Crawl Queue"),
-        ("🗄️ Crawl Database", "🗄️  Crawl Database"),
-        ("☁️ Backup & Repo", "☁️  Backup & Repo"),
-        ("⚙️ Settings", "⚙️  Settings"),
     ]
-    _section_before = {
-        "🔑 Keyword Research": "📊 SEO Tools",
-        "🕒 Scan History": "🛠️ Utilities",
+    valid_pages = {
+        page_key
+        for page_key, _button_label in nav_items + advanced_nav_items + utility_nav_items
     }
-    valid_pages = {page_key for page_key, _button_label in nav_items}
     if st.session_state.active_page not in valid_pages:
         st.session_state.active_page = "🏠 Dashboard"
     for page_key, btn_label in nav_items:
-        if page_key in _section_before:
-            st.markdown(
-                f'<div class="sidebar-section-label">{_section_before[page_key]}</div>',
-                unsafe_allow_html=True,
-            )
+        is_active = st.session_state.active_page == page_key
+        if st.button(
+            btn_label, key=f"nav_btn_{page_key}",
+            type="primary" if is_active else "secondary", use_container_width=True,
+        ):
+            st.session_state.active_page = page_key
+            st.rerun()
+
+    advanced_active = st.session_state.active_page in {
+        page_key for page_key, _button_label in advanced_nav_items
+    }
+    with st.expander(
+        "🧩  Advanced Tools",
+        expanded=advanced_active,
+    ):
+        for page_key, btn_label in advanced_nav_items:
+            is_active = st.session_state.active_page == page_key
+            if st.button(
+                btn_label, key=f"nav_btn_{page_key}",
+                type="primary" if is_active else "secondary", use_container_width=True,
+            ):
+                st.session_state.active_page = page_key
+                st.rerun()
+
+    st.markdown(
+        '<div class="sidebar-section-label">🛠️ Utilities</div>',
+        unsafe_allow_html=True,
+    )
+    for page_key, btn_label in utility_nav_items:
         is_active = st.session_state.active_page == page_key
         if st.button(
             btn_label, key=f"nav_btn_{page_key}",
