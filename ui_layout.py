@@ -915,9 +915,81 @@ _PHASE10_CSS = """
 </style>
 """
 
+
+# Phase 11: selection controls, form fields and secondary action polish.
+_PHASE11_CSS = """
+<style>
+/* Checkbox, radio and toggle labels */
+.main [data-testid="stCheckbox"] label,
+.main [data-testid="stRadio"] label,
+.main [data-testid="stToggle"] label {
+    color: __TEXT__ !important;
+    font-size: 12.5px !important;
+    font-weight: 620 !important;
+}
+.main [data-testid="stCheckbox"] label p,
+.main [data-testid="stRadio"] label p,
+.main [data-testid="stToggle"] label p {
+    color: __TEXT__ !important;
+}
+/* Selection control accent colour */
+.main [data-testid="stCheckbox"] input:checked + div,
+.main [data-testid="stRadio"] input:checked + div {
+    border-color: __ACCENT__ !important;
+}
+.main [data-testid="stCheckbox"] [data-baseweb="checkbox"] > div,
+.main [data-testid="stRadio"] [data-baseweb="radio"] > div {
+    border-color: __BORDER__ !important;
+}
+/* Multiselect tags and selected values */
+.main [data-testid="stMultiSelect"] [data-baseweb="tag"] {
+    background: __ACCENT_SOFT__ !important;
+    border: 1px solid __BORDER__ !important;
+    border-radius: 7px !important;
+}
+.main [data-testid="stMultiSelect"] [data-baseweb="tag"] span {
+    color: __TEXT__ !important;
+    font-weight: 650 !important;
+}
+/* Secondary buttons and form action buttons */
+.main [data-testid="stButton"] button[kind="secondary"],
+.main [data-testid="stForm"] button {
+    min-height: 37px !important;
+    border: 1px solid __BORDER__ !important;
+    border-radius: 9px !important;
+    color: __TEXT__ !important;
+    font-weight: 650 !important;
+    transition: border-color .16s ease, background .16s ease, transform .16s ease !important;
+}
+.main [data-testid="stButton"] button[kind="secondary"]:hover,
+.main [data-testid="stForm"] button:hover {
+    border-color: __ACCENT__ !important;
+    background: __ACCENT_SOFT__ !important;
+}
+/* Date/time and number controls follow the shared field style */
+.main [data-testid="stDateInput"] input,
+.main [data-testid="stTimeInput"] input,
+.main [data-testid="stNumberInput"] input {
+    color: __TEXT__ !important;
+}
+.main [data-testid="stDateInput"] [data-baseweb="input"],
+.main [data-testid="stTimeInput"] [data-baseweb="input"],
+.main [data-testid="stNumberInput"] [data-baseweb="input"] {
+    border-radius: 9px !important;
+}
+/* Consistent disabled state remains legible */
+.main button:disabled,
+.main input:disabled,
+.main textarea:disabled {
+    opacity: .55 !important;
+    cursor: not-allowed !important;
+}
+</style>
+"""
+
 def apply_modern_theme(mode: str = "Light") -> None:
     """Screenshot-style look: clean sidebar, top bar, cards, buttons. Purani theme ke baad call karein."""
-    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS + _PHASE6_CSS + _PHASE7_CSS + _PHASE8_CSS + _PHASE9_CSS + _PHASE10_CSS
+    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS + _PHASE6_CSS + _PHASE7_CSS + _PHASE8_CSS + _PHASE9_CSS + _PHASE10_CSS + _PHASE11_CSS
     for key, value in _THEMES.get(mode, _THEMES["Light"]).items():
         css = css.replace(f"__{key}__", value)
     st.markdown(css, unsafe_allow_html=True)
