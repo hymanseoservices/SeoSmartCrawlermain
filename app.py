@@ -434,7 +434,7 @@ def render_hero(version: str, plan_name: str):
         )
     with theme_col:
         dark_mode = st.toggle(
-            "🌙 Dark Mode",
+            "🌙 Navy Theme",
             value=current_theme == "Dark",
             key="header_dark_mode",
         )
@@ -564,7 +564,7 @@ def email_report_panel(df: pd.DataFrame, key_prefix: str, default_filename="seo_
 # =========================================================
 STATE_DEFAULTS = {
     "active_page": "🔗 Backlink Finder",
-    "theme_mode": "Light",
+    "theme_mode": "Dark",
     "plan_tier": "Unlimited",
     "smtp_cfg": load_smtp_config(),
     "backlink_df": None,
