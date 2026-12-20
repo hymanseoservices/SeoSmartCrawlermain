@@ -769,9 +769,75 @@ section[data-testid="stSidebar"] button:focus-visible {
 </style>
 """
 
+
+
+# Phase 9: sidebar navigation, branding and settings panel refinement.
+_PHASE9_CSS = """
+<style>
+section[data-testid="stSidebar"] .brand-box {
+    display: flex !important; align-items: center !important; gap: 10px !important;
+    padding: 13px 12px !important; margin: 2px 0 9px 0 !important;
+    border: 1px solid __BORDER__ !important; border-radius: 13px !important;
+    background: linear-gradient(135deg, __CARD__, __BG__) !important;
+    box-shadow: 0 5px 16px __SHADOW__ !important;
+}
+section[data-testid="stSidebar"] .brand-title {
+    color: __TEXT__ !important; font-size: 14px !important;
+    font-weight: 820 !important; line-height: 1.35 !important;
+}
+section[data-testid="stSidebar"] .ver-badge {
+    display: inline-block !important; padding: 2px 6px !important; margin-left: 3px !important;
+    border-radius: 6px !important; color: __ACCENT__ !important;
+    background: __ACCENT_SOFT__ !important; font-size: 9px !important; font-weight: 800 !important;
+}
+section[data-testid="stSidebar"] .plan-pill {
+    display: block !important; padding: 7px 10px !important; margin: 0 0 13px 0 !important;
+    border: 1px solid __BORDER__ !important; border-radius: 9px !important;
+    background: __ACCENT_SOFT__ !important; color: __TEXT__ !important;
+    text-align: center !important; font-size: 11px !important; font-weight: 750 !important;
+}
+section[data-testid="stSidebar"] div.stButton > button {
+    min-height: 39px !important; padding: 7px 11px !important; border-radius: 9px !important;
+    text-align: left !important; font-size: 12px !important; font-weight: 650 !important;
+    border: 1px solid transparent !important;
+    transition: background .16s ease, border-color .16s ease, transform .16s ease !important;
+}
+section[data-testid="stSidebar"] div.stButton > button[kind="secondary"] {
+    color: __MUTED__ !important; background: transparent !important;
+}
+section[data-testid="stSidebar"] div.stButton > button[kind="secondary"]:hover {
+    color: __TEXT__ !important; background: __HOVER__ !important;
+    border-color: __BORDER__ !important; transform: translateX(2px) !important;
+}
+section[data-testid="stSidebar"] div.stButton > button[kind="primary"] {
+    color: __TEXT__ !important; background: __ACCENT_SOFT__ !important;
+    border-color: __ACCENT__ !important;
+    box-shadow: inset 3px 0 0 __ACCENT__, 0 3px 10px __SHADOW__ !important;
+    font-weight: 780 !important;
+}
+section[data-testid="stSidebar"] [data-testid="stExpander"] {
+    background: __CARD__ !important; border: 1px solid __BORDER__ !important;
+    border-radius: 11px !important; overflow: hidden !important;
+}
+section[data-testid="stSidebar"] [data-testid="stExpander"] summary {
+    padding: 10px 12px !important; color: __TEXT__ !important;
+    font-size: 12px !important; font-weight: 750 !important;
+}
+section[data-testid="stSidebar"] [data-testid="stExpander"] summary:hover { background: __HOVER__ !important; }
+section[data-testid="stSidebar"] hr { border-color: __BORDER__ !important; opacity: .8 !important; }
+section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
+    color: __MUTED__ !important; font-size: 10.5px !important; line-height: 1.5 !important;
+}
+@media (max-width: 760px) {
+    section[data-testid="stSidebar"] .brand-box { padding: 10px !important; }
+    section[data-testid="stSidebar"] div.stButton > button { min-height: 42px !important; }
+}
+</style>
+"""
+
 def apply_modern_theme(mode: str = "Light") -> None:
     """Screenshot-style look: clean sidebar, top bar, cards, buttons. Purani theme ke baad call karein."""
-    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS + _PHASE6_CSS + _PHASE7_CSS + _PHASE8_CSS
+    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS + _PHASE6_CSS + _PHASE7_CSS + _PHASE8_CSS + _PHASE9_CSS
     for key, value in _THEMES.get(mode, _THEMES["Light"]).items():
         css = css.replace(f"__{key}__", value)
     st.markdown(css, unsafe_allow_html=True)
