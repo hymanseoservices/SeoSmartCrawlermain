@@ -564,7 +564,7 @@ def email_report_panel(df: pd.DataFrame, key_prefix: str, default_filename="seo_
 # 16. SESSION STATE & SCAN HISTORY
 # =========================================================
 STATE_DEFAULTS = {
-    "active_page": "🔗 Backlink Finder",
+    "active_page": "🏠 Dashboard",
     "theme_mode": "Dark",
     "plan_tier": "Unlimited",
     "smtp_cfg": load_smtp_config(),
@@ -951,21 +951,28 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
     nav_items = [
+        ("🏠 Dashboard", "🏠  Dashboard"),
         ("🔗 Backlink Finder", "🔗  Backlink Finder"),
         ("🌐 Unique Domain Finder", "🌐  Unique Domain Finder"),
         ("🧹 Domain Filter", "🧹  Domain Filter"),
+        ("🔑 Keyword Research", "🔑  Keyword Research"),
+        ("⚔️ Competitor Analysis", "⚔️  Competitor Analysis"),
         ("📧 Email Extraction", "📧  Email Extraction"),
         ("🧰 Email Filters", "🧰  Email Filters"),
-        ("📊 Reports Center", "📊  Report Center"),
+        ("🛡️ Toxic Backlink Audit", "🛡️  Toxic Backlink Audit"),
+        ("🧠 Content Gap Analysis", "🧠  Content Gap Analysis"),
+        ("📈 SERP History Tracker", "📈  SERP History Tracker"),
+        ("🎯 Keyword Difficulty", "🎯  Keyword Difficulty"),
+        ("📊 Reports Center", "📊  Reports Center"),
         ("🕒 Scan History", "🕒  Scan History"),
-        ("🗄️ Crawl Database", "🗄️  Crawl Database"),
         ("📋 Crawl Queue", "📋  Crawl Queue"),
+        ("🗄️ Crawl Database", "🗄️  Crawl Database"),
         ("☁️ Backup & Repo", "☁️  Backup & Repo"),
         ("⚙️ Settings", "⚙️  Settings"),
     ]
     valid_pages = {page_key for page_key, _button_label in nav_items}
     if st.session_state.active_page not in valid_pages:
-        st.session_state.active_page = "🔗 Backlink Finder"
+        st.session_state.active_page = "🏠 Dashboard"
     for page_key, btn_label in nav_items:
         is_active = st.session_state.active_page == page_key
         if st.button(
@@ -1093,9 +1100,142 @@ plan_limits = TIER_LIMITS[st.session_state.plan_tier]
 page = st.session_state.active_page
 
 # =========================================================
-# 18. PAGE 1: BACKLINK FINDER
+# 18. DASHBOARD HOME (real database + session data; no placeholder metrics)
 # =========================================================
-if page == "🔗 Backlink Finder":
+if page == "🏠 Dashboard":
+    st.markdown("""
+    <div class="page-header-wrap">
+      <div class="eyebrow">SEO SMART CRAWLER • WORKSPACE</div>
+      <h2 class="page-main-title">👋 Welcome to your SEO command center</h2>
+      <p class="page-sub-desc">Launch your tools, monitor crawler data, and manage queued jobs from one place.</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    try:
+        _dash_counts = db_counts()
+    except Exception:
+        _dash_counts = {}
+    _dash_backlinks = int(_dash_counts.get("backlinks", {}).get("total", 0))
+    _dash_domains = int(_dash_counts.get("domains", {}).get("total", 0))
+    _dash_emails = int(_dash_counts.get("emails", {}).get("total", 0))
+    try:
+        _dash_queue = load_queue_df()
+        _dash_pending = int(_dash_queue["status"].astype(str).str.lower().eq("pending").sum()) if not _dash_queue.empty and "status" in _dash_queue else 0
+    except Exception:
+        _dash_queue = pd.DataFrame()
+        _dash_pending = 0
+    _dash_history = pd.DataFrame(st.session_state.get("scan_history", []))
+    _dash_scans = len(_dash_history)
+    _dash_metrics = st.columns(4)
+    for _col, _label, _value, _icon in [
+        (_dash_metrics[0], "Total Backlinks", _dash_backlinks, "🔗"),
+        (_dash_metrics[1], "Domains Found", _dash_domains, "🌐"),
+        (_dash_metrics[2], "Emails Extracted", _dash_emails, "📧"),
+        (_dash_metrics[3], "Total Scans", _dash_scans, "⚡"),
+    ]:
+        with _col:
+            st.metric(f"{_icon} {_label}", f"{_value:,}")
+
+    _launch_col, _quick_col = st.columns([1.65, 1], gap="large")
+    with _launch_col:
+        with st.container(border=True):
+            st.markdown("### ⚡ Start Crawling")
+            st.caption("Add a website to the real crawl queue. GitHub Actions workflow can then be started from Crawl Queue.")
+            with st.form("dashboard_quick_crawl_form", clear_on_submit=True):
+                _dash_url = st.text_input("Website / Category URL", placeholder="https://example.com/category/technology/")
+                _dash_job = st.selectbox(
+                    "Choose workflow",
+                    ["combined", "backlinks_only", "emails_only", "unique_domains"],
+                    format_func=lambda v: {
+                        "combined": "Combined — Backlinks + Emails",
+                        "backlinks_only": "Backlink Finder",
+                        "emails_only": "Email Extraction",
+                        "unique_domains": "Unique Domains",
+                    }[v],
+                )
+                _dash_submit = st.form_submit_button("🚀 Add to Crawl Queue", type="primary", use_container_width=True)
+            if _dash_submit:
+                if not _dash_url.strip():
+                    st.error("Please enter a website URL.")
+                else:
+                    try:
+                        _added = enqueue_urls(
+                            _dash_url.strip(), job_type=_dash_job, extract_emails="Manual",
+                            page_from=1, page_to=3, max_pages=DEFAULT_EMAIL_MAX_PAGES,
+                            priority_pages=["Home", "About", "Contact", "FAQ"],
+                            request_delay=float(delay), use_browser=use_browser,
+                        )
+                        if _added:
+                            st.session_state["crawl_queue_unsynced"] = True
+                            _added_rows = load_queue_df()
+                            _added_rows = _added_rows[_added_rows["id"].isin(_added)]
+                            st.session_state.setdefault("crawl_queue_unsynced_items", []).extend(_added_rows.to_dict("records"))
+                            st.success("URL successfully added to the real crawl queue.")
+                            st.session_state.active_page = "📋 Crawl Queue"
+                            st.rerun()
+                        else:
+                            st.warning("No valid HTTP/HTTPS URL was found. Please check the URL.")
+                    except Exception as _dash_exc:
+                        st.error(f"Could not add URL to queue: {str(_dash_exc)[:250]}")
+
+    with _quick_col:
+        with st.container(border=True):
+            st.markdown("### 🧰 Quick Tools")
+            st.caption("Open an existing tool directly.")
+            _quick_tools = [
+                ("🔗 Backlink Finder", "Backlink Finder"),
+                ("📧 Email Extraction", "Email Extraction"),
+                ("🧰 Email Filters", "Email Filters"),
+                ("🌐 Unique Domain Finder", "Unique Domain Finder"),
+                ("🔑 Keyword Research", "Keyword Research"),
+                ("🛡️ Toxic Backlink Audit", "Toxic Backlink Audit"),
+            ]
+            for _target, _label in _quick_tools:
+                if st.button(_label, key=f"dash_quick_{_target}", use_container_width=True):
+                    st.session_state.active_page = _target
+                    st.rerun()
+
+    _analytics_col, _activity_col = st.columns([1.5, 1], gap="large")
+    with _analytics_col:
+        with st.container(border=True):
+            st.markdown("### 📊 SEO Analytics")
+            st.caption("Counts are read from the crawler database; scan activity uses saved history.")
+            if not _dash_history.empty and "Timestamp" in _dash_history.columns:
+                _chart = _dash_history.copy()
+                _chart["Timestamp"] = pd.to_datetime(_chart["Timestamp"], errors="coerce")
+                _chart = _chart.dropna(subset=["Timestamp"])
+                if not _chart.empty:
+                    _chart["Date"] = _chart["Timestamp"].dt.strftime("%Y-%m-%d")
+                    _chart = _chart.groupby("Date", as_index=False)[["Primary Metric", "Secondary Metric"]].sum().tail(14).set_index("Date")
+                    st.line_chart(_chart, use_container_width=True)
+                else:
+                    st.info("No dated scan activity is available yet.")
+            else:
+                st.info("Analytics will appear here after your first completed scan.")
+    with _activity_col:
+        with st.container(border=True):
+            st.markdown("### 🕒 Recent Activity")
+            if not _dash_history.empty:
+                _recent_cols = [c for c in ["Timestamp", "Tool", "Target / Input", "Status"] if c in _dash_history.columns]
+                st.dataframe(_dash_history[_recent_cols].head(6), use_container_width=True, hide_index=True)
+                if st.button("View all activity", key="dash_view_history", use_container_width=True):
+                    st.session_state.active_page = "🕒 Scan History"
+                    st.rerun()
+            else:
+                st.info("No scans recorded yet. Your completed scans will appear here.")
+
+    _status_cols = st.columns(3)
+    with _status_cols[0]:
+        st.caption("🟢 App workspace ready")
+    with _status_cols[1]:
+        st.caption(f"📋 {_dash_pending:,} jobs pending in crawl queue")
+    with _status_cols[2]:
+        st.caption(f"🧩 {len(nav_items) - 1} existing tools available")
+
+# =========================================================
+# 19. PAGE 1: BACKLINK FINDER
+# =========================================================
+elif page == "🔗 Backlink Finder":
     st.markdown(
         """
         <div class="page-header-wrap">
