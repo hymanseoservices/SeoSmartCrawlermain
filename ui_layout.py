@@ -286,6 +286,119 @@ div[data-baseweb="input"] > div, div[data-baseweb="select"] > div, [data-testid=
 </style>
 """
 
+
+# Phase 3: complete form/input and action-control polish.
+_PHASE3_CSS = """
+<style>
+/* Form fields */
+[data-testid="stTextInput"], [data-testid="stTextArea"],
+[data-testid="stNumberInput"], [data-testid="stDateInput"],
+[data-testid="stTimeInput"], [data-testid="stSelectbox"],
+[data-testid="stMultiSelect"], [data-testid="stRadio"],
+[data-testid="stCheckbox"], [data-testid="stToggle"],
+[data-testid="stSlider"], [data-testid="stFileUploader"] {
+    margin-bottom: 10px !important;
+}
+[data-testid="stTextInput"] label, [data-testid="stTextArea"] label,
+[data-testid="stNumberInput"] label, [data-testid="stDateInput"] label,
+[data-testid="stTimeInput"] label, [data-testid="stSelectbox"] label,
+[data-testid="stMultiSelect"] label, [data-testid="stFileUploader"] label {
+    color: __TEXT__ !important;
+    font-size: 13px !important; font-weight: 650 !important;
+    margin-bottom: 5px !important;
+}
+div[data-baseweb="input"] > div, div[data-baseweb="textarea"] > div,
+div[data-baseweb="select"] > div, [data-testid="stNumberInput"] button {
+    background: __CARD__ !important;
+    border: 1px solid __BORDER__ !important;
+    color: __TEXT__ !important;
+    border-radius: 10px !important;
+    min-height: 40px !important;
+    box-shadow: none !important;
+}
+div[data-baseweb="input"] > div:focus-within,
+div[data-baseweb="textarea"] > div:focus-within,
+div[data-baseweb="select"] > div:focus-within {
+    border-color: __ACCENT__ !important;
+    box-shadow: 0 0 0 2px __ACCENT_SOFT__ !important;
+}
+div[data-baseweb="input"] input, div[data-baseweb="textarea"] textarea,
+div[data-baseweb="select"] input {
+    color: __TEXT__ !important; -webkit-text-fill-color: __TEXT__ !important;
+}
+div[data-baseweb="input"] input::placeholder,
+div[data-baseweb="textarea"] textarea::placeholder {
+    color: __MUTED__ !important; opacity: .8 !important;
+}
+[data-testid="stMultiSelect"] [data-baseweb="tag"] {
+    background: __ACCENT_SOFT__ !important; border: 1px solid __BORDER__ !important;
+    border-radius: 7px !important;
+}
+[data-testid="stMultiSelect"] [data-baseweb="tag"] span { color: __TEXT__ !important; }
+[data-testid="stRadio"] [role="radiogroup"] { gap: 10px !important; }
+[data-testid="stCheckbox"] label, [data-testid="stRadio"] label,
+[data-testid="stToggle"] label { font-weight: 550 !important; }
+[data-testid="stSlider"] [data-baseweb="slider"] div[role="slider"] {
+    background: __ACCENT__ !important; border-color: __ACCENT__ !important;
+}
+[data-testid="stFileUploader"] section {
+    padding: 16px !important; min-height: 118px !important;
+}
+[data-testid="stFileUploader"] button {
+    border: 1px solid __ACCENT__ !important; border-radius: 8px !important;
+    background: __ACCENT_SOFT__ !important; color: __ACCENT__ !important;
+    font-weight: 700 !important;
+}
+[data-testid="stFileUploader"] small { color: __MUTED__ !important; }
+
+/* Buttons and action blocks */
+.main div.stButton > button, .main div.stDownloadButton > button,
+.main [data-testid="stFormSubmitButton"] button,
+.main [data-testid="stLinkButton"] a {
+    min-height: 39px !important; padding: 7px 15px !important;
+    border-radius: 10px !important; font-weight: 700 !important;
+    transition: filter .15s ease, box-shadow .15s ease !important;
+}
+.main div.stButton > button[kind="primary"],
+.main [data-testid="stFormSubmitButton"] button {
+    background: linear-gradient(105deg, #2563eb, #0891b2) !important;
+    color: #fff !important; -webkit-text-fill-color: #fff !important;
+    border: 1px solid rgba(56,189,248,.35) !important;
+}
+.main div.stButton > button[kind="primary"]:hover,
+.main [data-testid="stFormSubmitButton"] button:hover { filter: brightness(1.1) !important; }
+.main div.stDownloadButton > button {
+    background: rgba(16,185,129,.16) !important; color: #34d399 !important;
+    -webkit-text-fill-color: #34d399 !important; border: 1px solid rgba(16,185,129,.4) !important;
+}
+.main div.stDownloadButton > button:hover { background: rgba(16,185,129,.24) !important; }
+.main div.stButton > button[kind="secondary"] {
+    border: 1px solid __BORDER__ !important; background: __CARD__ !important;
+    color: __TEXT__ !important; -webkit-text-fill-color: __TEXT__ !important;
+}
+.main div.stButton > button:focus-visible,
+.main div.stDownloadButton > button:focus-visible { outline: 2px solid __ACCENT__ !important; outline-offset: 2px !important; }
+
+/* Form, expander and table action areas */
+[data-testid="stForm"] {
+    background: __CARD__ !important; border: 1px solid __BORDER__ !important;
+    border-radius: 14px !important; padding: 16px !important;
+}
+[data-testid="stForm"] [data-testid="stFormSubmitButton"] { margin-top: 8px !important; }
+[data-testid="stHorizontalBlock"] { align-items: center !important; }
+[data-testid="stPagination"], .pagination, .page-controls {
+    display: flex !important; align-items: center !important; gap: 7px !important;
+}
+[data-testid="stDataFrame"] [role="columnheader"],
+[data-testid="stDataEditor"] [role="columnheader"] {
+    font-weight: 750 !important;
+}
+[data-testid="stAlert"] { border-radius: 11px !important; }
+[data-testid="stToast"] { border-radius: 12px !important; }
+hr { border-color: __BORDER__ !important; opacity: .8 !important; }
+</style>
+"""
+
 _THEMES = {
     "Light": {
         "BG": "#f5f7fb", "SIDEBAR": "#ffffff", "CARD": "#ffffff", "BORDER": "#e2e8f0", "TEXT": "#0f172a",
@@ -301,7 +414,7 @@ _THEMES = {
 
 def apply_modern_theme(mode: str = "Light") -> None:
     """Screenshot-style look: clean sidebar, top bar, cards, buttons. Purani theme ke baad call karein."""
-    css = _MODERN_CSS
+    css = _MODERN_CSS + _PHASE3_CSS
     for key, value in _THEMES.get(mode, _THEMES["Light"]).items():
         css = css.replace(f"__{key}__", value)
     st.markdown(css, unsafe_allow_html=True)
