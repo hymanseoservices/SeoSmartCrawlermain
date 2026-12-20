@@ -402,13 +402,13 @@ hr { border-color: __BORDER__ !important; opacity: .8 !important; }
 _THEMES = {
     "Light": {
         # Bright white workspace with colourful, high-contrast UI accents.
-        "BG": "#ffffff", "SIDEBAR": "#ffffff", "CARD": "#ffffff", "BORDER": "#e4e8f0", "TEXT": "#172033",
-        "MUTED": "#667085", "ACCENT": "#f05a28", "ACCENT_SOFT": "#fff0e8", "HOVER": "#fff5ef", "SHADOW": "rgba(23,32,51,.07)",
+        "BG": "#ffffff", "SIDEBAR": "#ffffff", "CARD": "#ffffff", "BORDER": "#e0ebe8", "TEXT": "#172b2a",
+        "MUTED": "#647875", "ACCENT": "#07966f", "ACCENT_SOFT": "#e8f7f1", "HOVER": "#f1faf7", "SHADOW": "rgba(16,75,64,.07)",
     },
     "Dark": {
         # Keep the full workspace white in either theme setting, as requested.
-        "BG": "#ffffff", "SIDEBAR": "#ffffff", "CARD": "#ffffff", "BORDER": "#e4e8f0", "TEXT": "#172033",
-        "MUTED": "#667085", "ACCENT": "#f05a28", "ACCENT_SOFT": "#fff0e8", "HOVER": "#fff5ef", "SHADOW": "rgba(23,32,51,.07)",
+        "BG": "#ffffff", "SIDEBAR": "#ffffff", "CARD": "#ffffff", "BORDER": "#e0ebe8", "TEXT": "#172b2a",
+        "MUTED": "#647875", "ACCENT": "#07966f", "ACCENT_SOFT": "#e8f7f1", "HOVER": "#f1faf7", "SHADOW": "rgba(16,75,64,.07)",
     },
 }
 
@@ -1135,84 +1135,68 @@ section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
 # Phase 13: full-white canvas with colourful UI surfaces (visual-only).
 _PHASE13_CSS = """
 <style>
-/* Pure white canvas everywhere; coloured UI elements provide the visual hierarchy. */
+/* White canvas with a fresh emerald-and-teal visual identity. */
 html, body, .stApp, .stAppViewContainer, [data-testid="stAppViewContainer"],
 [data-testid="stMain"], [data-testid="stMainBlockContainer"],
 section[data-testid="stSidebar"], section[data-testid="stSidebar"] > div {
-    background: #ffffff !important;
-    color: #172033 !important;
+    background: #ffffff !important; color: #172b2a !important;
 }
-[data-testid="stHeader"] { background: #ffffff !important; border-bottom: 1px solid #e8ebf2 !important; }
+[data-testid="stHeader"] { background: #ffffff !important; border-bottom: 1px solid #e4efec !important; }
 .main, .main p, .main li, .main label, .main h1, .main h2, .main h3,
-.main [data-testid="stMarkdownContainer"], .main [data-testid="stWidgetLabel"] {
-    color: #172033 !important;
-}
-.main [data-testid="stCaptionContainer"], .main [data-testid="stCaptionContainer"] p {
-    color: #667085 !important;
-}
-/* White cards with colourful top/side accents and soft shadows. */
-.main [data-testid="stVerticalBlockBorderWrapper"],
-.main [data-testid="stForm"], .main [data-testid="stExpander"],
-.main [data-testid="stDataFrame"], .main [data-testid="stDataEditor"] {
-    background: #ffffff !important;
-    border-color: #e4e8f0 !important;
-    box-shadow: 0 5px 18px rgba(23,32,51,.065) !important;
+.main [data-testid="stMarkdownContainer"], .main [data-testid="stWidgetLabel"] { color: #172b2a !important; }
+.main [data-testid="stCaptionContainer"], .main [data-testid="stCaptionContainer"] p { color: #647875 !important; }
+/* White cards, mint highlights and emerald accent edges. */
+.main [data-testid="stVerticalBlockBorderWrapper"], .main [data-testid="stForm"],
+.main [data-testid="stExpander"], .main [data-testid="stDataFrame"], .main [data-testid="stDataEditor"] {
+    background: #ffffff !important; border-color: #e0ebe8 !important;
+    box-shadow: 0 5px 18px rgba(16,75,64,.065) !important;
 }
 .main [data-testid="stMetric"] {
-    background: linear-gradient(145deg,#ffffff 55%,#fff7f2 100%) !important;
-    border: 1px solid #f2d8ca !important;
-    border-top: 3px solid #f05a28 !important;
-    box-shadow: 0 5px 16px rgba(240,90,40,.075) !important;
+    background: linear-gradient(145deg,#ffffff 55%,#effaf6 100%) !important;
+    border: 1px solid #d5eee5 !important; border-top: 3px solid #07966f !important;
+    box-shadow: 0 5px 16px rgba(7,150,111,.08) !important;
 }
-.main [data-testid="stMetricValue"] { color: #172033 !important; -webkit-text-fill-color: #172033 !important; }
-.main [data-testid="stMetricLabel"] { color: #667085 !important; }
-/* Coloured action buttons and selected navigation. */
-.main div.stButton > button[kind="primary"],
-.main [data-testid="stFormSubmitButton"] button {
-    background: linear-gradient(110deg,#f05a28,#ff8a3d) !important;
+.main [data-testid="stMetricValue"] { color: #172b2a !important; -webkit-text-fill-color: #172b2a !important; }
+.main [data-testid="stMetricLabel"] { color: #647875 !important; }
+/* Emerald primary actions; teal secondary and green download actions. */
+.main div.stButton > button[kind="primary"], .main [data-testid="stFormSubmitButton"] button {
+    background: linear-gradient(110deg,#07865f,#0d9488) !important;
     color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
-    border: 1px solid #f05a28 !important;
-    box-shadow: 0 4px 12px rgba(240,90,40,.20) !important;
+    border: 1px solid #07865f !important; box-shadow: 0 4px 12px rgba(7,134,95,.20) !important;
 }
-.main div.stButton > button[kind="secondary"],
-.main [data-testid="stDownloadButton"] button {
-    background: #f5f8ff !important; color: #3157a4 !important;
-    -webkit-text-fill-color: #3157a4 !important; border: 1px solid #d9e3fa !important;
+.main div.stButton > button[kind="secondary"] {
+    background: #effaf7 !important; color: #087b70 !important;
+    -webkit-text-fill-color: #087b70 !important; border: 1px solid #ccebe2 !important;
 }
 .main [data-testid="stDownloadButton"] button {
-    background: #ecfdf5 !important; color: #087b55 !important;
-    -webkit-text-fill-color: #087b55 !important; border-color: #b7ebd2 !important;
+    background: #eaf8f0 !important; color: #087b55 !important;
+    -webkit-text-fill-color: #087b55 !important; border: 1px solid #bde8d0 !important;
 }
 section[data-testid="stSidebar"] div.stButton > button[kind="primary"] {
-    background: #fff0e8 !important; color: #e65320 !important;
-    -webkit-text-fill-color: #e65320 !important; border-left: 3px solid #f05a28 !important;
+    background: #e8f7f1 !important; color: #07865f !important;
+    -webkit-text-fill-color: #07865f !important; border-left: 3px solid #07966f !important;
 }
 section[data-testid="stSidebar"] div.stButton > button[kind="secondary"] {
-    color: #475467 !important; -webkit-text-fill-color: #475467 !important;
+    color: #526965 !important; -webkit-text-fill-color: #526965 !important;
 }
-/* White inputs with coloured focus rings and tags. */
+/* Clean white form fields with teal focus states and mint selection chips. */
 div[data-baseweb="input"] > div, div[data-baseweb="textarea"] > div,
 div[data-baseweb="select"] > div, .main input, .main textarea {
-    background: #ffffff !important; color: #172033 !important;
-    -webkit-text-fill-color: #172033 !important; border-color: #d8deea !important;
+    background: #ffffff !important; color: #172b2a !important;
+    -webkit-text-fill-color: #172b2a !important; border-color: #d7e5e1 !important;
 }
-div[data-baseweb="input"] > div:focus-within,
-div[data-baseweb="textarea"] > div:focus-within,
+div[data-baseweb="input"] > div:focus-within, div[data-baseweb="textarea"] > div:focus-within,
 div[data-baseweb="select"] > div:focus-within {
-    border-color: #f05a28 !important; box-shadow: 0 0 0 2px #ffe0d2 !important;
+    border-color: #07966f !important; box-shadow: 0 0 0 2px #c9f0e2 !important;
 }
-.main [data-testid="stMultiSelect"] [data-baseweb="tag"] {
-    background: #eef4ff !important; border: 1px solid #d7e4ff !important;
-}
-.main [data-testid="stMultiSelect"] [data-baseweb="tag"] span { color: #3157a4 !important; }
-.main [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
-    background: #fff0e8 !important; color: #e65320 !important;
-}
-.main [data-testid="stTabs"] [data-baseweb="tab-highlight"] { background: #f05a28 !important; }
-.main [data-testid="stProgress"] [role="progressbar"] > div { background: #f05a28 !important; }
-.main [data-testid="stAlert"] { background: #f8fbff !important; border-color: #dbe7fb !important; }
-.main pre, .main [data-testid="stCode"] { background: #f5f7fb !important; color: #172033 !important; }
-.main hr, .main [data-testid="stDivider"] { border-color: #e4e8f0 !important; }
+.main [data-testid="stMultiSelect"] [data-baseweb="tag"] { background: #e6f7f2 !important; border: 1px solid #c9eadf !important; }
+.main [data-testid="stMultiSelect"] [data-baseweb="tag"] span { color: #087b70 !important; }
+.main [data-testid="stTabs"] button[role="tab"][aria-selected="true"] { background: #e8f7f1 !important; color: #07865f !important; }
+.main [data-testid="stTabs"] [data-baseweb="tab-highlight"] { background: #07966f !important; }
+.main [data-testid="stProgress"] [role="progressbar"] > div { background: #07966f !important; }
+.main [data-testid="stAlert"] { background: #f0faf7 !important; border-color: #ccebe2 !important; }
+.main pre, .main [data-testid="stCode"] { background: #f5faf8 !important; color: #172b2a !important; }
+.main hr, .main [data-testid="stDivider"] { border-color: #e0ebe8 !important; }
 </style>
 """
 
