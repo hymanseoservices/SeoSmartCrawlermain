@@ -401,13 +401,14 @@ hr { border-color: __BORDER__ !important; opacity: .8 !important; }
 
 _THEMES = {
     "Light": {
-        "BG": "#f5f7fb", "SIDEBAR": "#ffffff", "CARD": "#ffffff", "BORDER": "#e2e8f0", "TEXT": "#0f172a",
-        "MUTED": "#64748b", "ACCENT": "#f05a28", "ACCENT_SOFT": "#fff0e9", "HOVER": "#fff5f0", "SHADOW": "rgba(15,23,42,.05)",
+        # Bright white workspace with colourful, high-contrast UI accents.
+        "BG": "#ffffff", "SIDEBAR": "#ffffff", "CARD": "#ffffff", "BORDER": "#e4e8f0", "TEXT": "#172033",
+        "MUTED": "#667085", "ACCENT": "#f05a28", "ACCENT_SOFT": "#fff0e8", "HOVER": "#fff5ef", "SHADOW": "rgba(23,32,51,.07)",
     },
     "Dark": {
-        # SEMrush-inspired charcoal workspace with vivid orange accents.
-        "BG": "#151515", "SIDEBAR": "#1d1d1d", "CARD": "#242424", "BORDER": "#3a3937", "TEXT": "#f7f5f2",
-        "MUTED": "#b8b2ac", "ACCENT": "#ff642d", "ACCENT_SOFT": "rgba(255,100,45,.16)", "HOVER": "rgba(255,100,45,.10)", "SHADOW": "rgba(0,0,0,.38)",
+        # Keep the full workspace white in either theme setting, as requested.
+        "BG": "#ffffff", "SIDEBAR": "#ffffff", "CARD": "#ffffff", "BORDER": "#e4e8f0", "TEXT": "#172033",
+        "MUTED": "#667085", "ACCENT": "#f05a28", "ACCENT_SOFT": "#fff0e8", "HOVER": "#fff5ef", "SHADOW": "rgba(23,32,51,.07)",
     },
 }
 
@@ -1130,9 +1131,94 @@ section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
 </style>
 """
 
+
+# Phase 13: full-white canvas with colourful UI surfaces (visual-only).
+_PHASE13_CSS = """
+<style>
+/* Pure white canvas everywhere; coloured UI elements provide the visual hierarchy. */
+html, body, .stApp, .stAppViewContainer, [data-testid="stAppViewContainer"],
+[data-testid="stMain"], [data-testid="stMainBlockContainer"],
+section[data-testid="stSidebar"], section[data-testid="stSidebar"] > div {
+    background: #ffffff !important;
+    color: #172033 !important;
+}
+[data-testid="stHeader"] { background: #ffffff !important; border-bottom: 1px solid #e8ebf2 !important; }
+.main, .main p, .main li, .main label, .main h1, .main h2, .main h3,
+.main [data-testid="stMarkdownContainer"], .main [data-testid="stWidgetLabel"] {
+    color: #172033 !important;
+}
+.main [data-testid="stCaptionContainer"], .main [data-testid="stCaptionContainer"] p {
+    color: #667085 !important;
+}
+/* White cards with colourful top/side accents and soft shadows. */
+.main [data-testid="stVerticalBlockBorderWrapper"],
+.main [data-testid="stForm"], .main [data-testid="stExpander"],
+.main [data-testid="stDataFrame"], .main [data-testid="stDataEditor"] {
+    background: #ffffff !important;
+    border-color: #e4e8f0 !important;
+    box-shadow: 0 5px 18px rgba(23,32,51,.065) !important;
+}
+.main [data-testid="stMetric"] {
+    background: linear-gradient(145deg,#ffffff 55%,#fff7f2 100%) !important;
+    border: 1px solid #f2d8ca !important;
+    border-top: 3px solid #f05a28 !important;
+    box-shadow: 0 5px 16px rgba(240,90,40,.075) !important;
+}
+.main [data-testid="stMetricValue"] { color: #172033 !important; -webkit-text-fill-color: #172033 !important; }
+.main [data-testid="stMetricLabel"] { color: #667085 !important; }
+/* Coloured action buttons and selected navigation. */
+.main div.stButton > button[kind="primary"],
+.main [data-testid="stFormSubmitButton"] button {
+    background: linear-gradient(110deg,#f05a28,#ff8a3d) !important;
+    color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
+    border: 1px solid #f05a28 !important;
+    box-shadow: 0 4px 12px rgba(240,90,40,.20) !important;
+}
+.main div.stButton > button[kind="secondary"],
+.main [data-testid="stDownloadButton"] button {
+    background: #f5f8ff !important; color: #3157a4 !important;
+    -webkit-text-fill-color: #3157a4 !important; border: 1px solid #d9e3fa !important;
+}
+.main [data-testid="stDownloadButton"] button {
+    background: #ecfdf5 !important; color: #087b55 !important;
+    -webkit-text-fill-color: #087b55 !important; border-color: #b7ebd2 !important;
+}
+section[data-testid="stSidebar"] div.stButton > button[kind="primary"] {
+    background: #fff0e8 !important; color: #e65320 !important;
+    -webkit-text-fill-color: #e65320 !important; border-left: 3px solid #f05a28 !important;
+}
+section[data-testid="stSidebar"] div.stButton > button[kind="secondary"] {
+    color: #475467 !important; -webkit-text-fill-color: #475467 !important;
+}
+/* White inputs with coloured focus rings and tags. */
+div[data-baseweb="input"] > div, div[data-baseweb="textarea"] > div,
+div[data-baseweb="select"] > div, .main input, .main textarea {
+    background: #ffffff !important; color: #172033 !important;
+    -webkit-text-fill-color: #172033 !important; border-color: #d8deea !important;
+}
+div[data-baseweb="input"] > div:focus-within,
+div[data-baseweb="textarea"] > div:focus-within,
+div[data-baseweb="select"] > div:focus-within {
+    border-color: #f05a28 !important; box-shadow: 0 0 0 2px #ffe0d2 !important;
+}
+.main [data-testid="stMultiSelect"] [data-baseweb="tag"] {
+    background: #eef4ff !important; border: 1px solid #d7e4ff !important;
+}
+.main [data-testid="stMultiSelect"] [data-baseweb="tag"] span { color: #3157a4 !important; }
+.main [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+    background: #fff0e8 !important; color: #e65320 !important;
+}
+.main [data-testid="stTabs"] [data-baseweb="tab-highlight"] { background: #f05a28 !important; }
+.main [data-testid="stProgress"] [role="progressbar"] > div { background: #f05a28 !important; }
+.main [data-testid="stAlert"] { background: #f8fbff !important; border-color: #dbe7fb !important; }
+.main pre, .main [data-testid="stCode"] { background: #f5f7fb !important; color: #172033 !important; }
+.main hr, .main [data-testid="stDivider"] { border-color: #e4e8f0 !important; }
+</style>
+"""
+
 def apply_modern_theme(mode: str = "Light") -> None:
     """Screenshot-style look: clean sidebar, top bar, cards, buttons. Purani theme ke baad call karein."""
-    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS + _PHASE6_CSS + _PHASE7_CSS + _PHASE8_CSS + _PHASE9_CSS + _PHASE10_CSS + _PHASE11_CSS + _PHASE12_CSS
+    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS + _PHASE6_CSS + _PHASE7_CSS + _PHASE8_CSS + _PHASE9_CSS + _PHASE10_CSS + _PHASE11_CSS + _PHASE12_CSS + _PHASE13_CSS
     for key, value in _THEMES.get(mode, _THEMES["Light"]).items():
         css = css.replace(f"__{key}__", value)
     st.markdown(css, unsafe_allow_html=True)
