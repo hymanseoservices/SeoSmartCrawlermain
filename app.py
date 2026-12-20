@@ -1205,8 +1205,18 @@ if page == "🏠 Dashboard":
                 _chart["Timestamp"] = pd.to_datetime(_chart["Timestamp"], errors="coerce")
                 _chart = _chart.dropna(subset=["Timestamp"])
                 if not _chart.empty:
+                    # Older saved history records may not contain both metric columns.
+                    for _metric_col in ("Primary Metric", "Secondary Metric"):
+                        if _metric_col not in _chart.columns:
+                            _chart[_metric_col] = 0
+                        _chart[_metric_col] = pd.to_numeric(_chart[_metric_col], errors="coerce").fillna(0)
                     _chart["Date"] = _chart["Timestamp"].dt.strftime("%Y-%m-%d")
-                    _chart = _chart.groupby("Date", as_index=False)[["Primary Metric", "Secondary Metric"]].sum().tail(14).set_index("Date")
+                    _chart = (
+                        _chart.groupby("Date", as_index=False)[["Primary Metric", "Secondary Metric"]]
+                        .sum()
+                        .tail(14)
+                        .set_index("Date")
+                    )
                     st.line_chart(_chart, use_container_width=True)
                 else:
                     st.info("No dated scan activity is available yet.")
