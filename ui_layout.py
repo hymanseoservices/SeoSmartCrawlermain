@@ -485,6 +485,106 @@ _PHASE4_CSS = """
 </style>
 """
 
+
+# Phase 6: detailed tool-page workspace styling (visual-only; no workflow changes).
+_PHASE6_CSS = """
+<style>
+/* Tool-page hero headers */
+.main .page-header-wrap, .main .ef-head {
+    position: relative !important; padding: 17px 20px 16px 20px !important;
+    margin: 0 0 17px 0 !important; border: 1px solid __BORDER__ !important;
+    border-left: 4px solid __ACCENT__ !important; border-radius: 13px !important;
+    background: linear-gradient(112deg, __CARD__ 0%, __BG__ 100%) !important;
+    box-shadow: 0 5px 18px __SHADOW__ !important;
+}
+.main .page-header-wrap .eyebrow {
+    display: block !important; margin-bottom: 5px !important;
+    color: __ACCENT__ !important; font-size: 10px !important;
+    font-weight: 800 !important; letter-spacing: 1.15px !important;
+}
+.main .page-header-wrap .page-main-title, .main .ef-head .ef-crumb {
+    color: __TEXT__ !important; font-size: clamp(20px, 2vw, 26px) !important;
+    font-weight: 820 !important; line-height: 1.28 !important;
+}
+.main .page-header-wrap .page-sub-desc, .main .ef-head .page-sub-desc {
+    color: __MUTED__ !important; margin: 7px 0 0 0 !important;
+    max-width: 1050px !important; font-size: 12.8px !important;
+}
+/* Workflow containers */
+.main [data-testid="stVerticalBlockBorderWrapper"] {
+    position: relative !important; overflow: visible !important;
+    background: linear-gradient(145deg, __CARD__ 0%, rgba(255,255,255,.012) 100%) !important;
+    border: 1px solid __BORDER__ !important; border-radius: 14px !important;
+    box-shadow: 0 5px 18px __SHADOW__ !important;
+}
+.main [data-testid="stVerticalBlockBorderWrapper"] h3 {
+    padding-bottom: 7px !important; border-bottom: 1px solid __BORDER__ !important;
+}
+/* Input focus and field labels */
+.main [data-testid="stTextInput"] label, .main [data-testid="stTextArea"] label,
+.main [data-testid="stSelectbox"] label, .main [data-testid="stMultiSelect"] label,
+.main [data-testid="stFileUploader"] label, .main [data-testid="stNumberInput"] label {
+    color: __TEXT__ !important; font-size: 12px !important; font-weight: 680 !important;
+}
+.main input:focus, .main textarea:focus, .main [data-baseweb="select"]:focus-within {
+    border-color: __ACCENT__ !important; box-shadow: 0 0 0 1px __ACCENT__ !important;
+}
+/* Tabs: clear active state and comfortable hit targets */
+.main [data-testid="stTabs"] [role="tablist"] {
+    gap: 5px !important; padding: 5px !important;
+    border: 1px solid __BORDER__ !important; border-radius: 11px !important;
+    background: __BG__ !important;
+}
+.main [data-testid="stTabs"] button[role="tab"] {
+    min-height: 37px !important; padding: 7px 13px !important;
+    border-radius: 8px !important; color: __MUTED__ !important;
+    font-size: 12px !important; font-weight: 650 !important;
+}
+.main [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+    color: __TEXT__ !important; background: __ACCENT_SOFT__ !important;
+    box-shadow: inset 0 0 0 1px __BORDER__ !important;
+}
+/* Primary run / analyze actions */
+.main [data-testid="stButton"] button[kind="primary"],
+.main [data-testid="stFormSubmitButton"] button {
+    min-height: 39px !important; border-radius: 9px !important;
+    background: linear-gradient(105deg, #6d28d9, #8b5cf6) !important;
+    border: 1px solid rgba(196,181,253,.24) !important;
+    color: #fff !important; font-weight: 720 !important;
+    box-shadow: 0 4px 12px rgba(109,40,217,.18) !important;
+}
+.main [data-testid="stButton"] button[kind="primary"]:hover,
+.main [data-testid="stFormSubmitButton"] button:hover {
+    filter: brightness(1.1) !important; transform: translateY(-1px) !important;
+}
+/* Result tables and export controls */
+.main [data-testid="stDataFrame"], .main [data-testid="stDataEditor"] {
+    border: 1px solid __BORDER__ !important; border-radius: 10px !important;
+    overflow: hidden !important; background: __CARD__ !important;
+}
+.main [data-testid="stDownloadButton"] button {
+    min-height: 35px !important; border-radius: 9px !important;
+    border: 1px solid __BORDER__ !important; background: __ACCENT_SOFT__ !important;
+    color: __TEXT__ !important; font-weight: 650 !important;
+}
+.main [data-testid="stDownloadButton"] button:hover {
+    border-color: __ACCENT__ !important; filter: brightness(1.08) !important;
+}
+/* Upload areas and status messages */
+.main [data-testid="stFileUploader"] section {
+    border: 1px dashed __BORDER__ !important; border-radius: 11px !important;
+    background: __BG__ !important;
+}
+.main [data-testid="stAlert"] { border-radius: 10px !important; }
+.main [data-testid="stProgress"] > div > div { background: __ACCENT__ !important; }
+@media (max-width: 760px) {
+    .main .page-header-wrap, .main .ef-head { padding: 13px 14px !important; }
+    .main [data-testid="stTabs"] [role="tablist"] { overflow-x: auto !important; }
+    .main [data-testid="stVerticalBlockBorderWrapper"] { padding: 13px !important; }
+}
+</style>
+"""
+
 # Phase 5: consistent visual hierarchy across every tool page.
 _PHASE5_CSS = """
 <style>
@@ -544,7 +644,7 @@ _PHASE5_CSS = """
 """
 def apply_modern_theme(mode: str = "Light") -> None:
     """Screenshot-style look: clean sidebar, top bar, cards, buttons. Purani theme ke baad call karein."""
-    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS
+    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS + _PHASE5_CSS + _PHASE6_CSS
     for key, value in _THEMES.get(mode, _THEMES["Light"]).items():
         css = css.replace(f"__{key}__", value)
     st.markdown(css, unsafe_allow_html=True)
