@@ -243,10 +243,10 @@ div[data-testid="stMetric"] [data-testid="stMetricLabel"] { color: __MUTED__ !im
 
 /* ---------- Buttons ---------- */
 .main div.stButton > button[kind="primary"] {
-    background: linear-gradient(100deg, #2563eb, #3b82f6) !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
+    background: linear-gradient(100deg, #7c3aed, #a855f7) !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
     border: none !important; border-radius: 10px !important; font-weight: 650 !important; box-shadow: none !important;
 }
-.main div.stButton > button[kind="primary"]:hover { filter: brightness(1.06); transform: none !important; box-shadow: 0 4px 14px rgba(37,99,235,.30) !important; }
+.main div.stButton > button[kind="primary"]:hover { filter: brightness(1.06); transform: none !important; box-shadow: 0 4px 14px rgba(124,58,237,.30) !important; }
 .main div.stButton > button[kind="secondary"] {
     background: __CARD__ !important; border: 1px solid __BORDER__ !important; border-radius: 10px !important;
     color: __TEXT__ !important; -webkit-text-fill-color: __TEXT__ !important; box-shadow: none !important; font-weight: 600 !important;
@@ -405,9 +405,9 @@ _THEMES = {
         "MUTED": "#64748b", "ACCENT": "#4f46e5", "ACCENT_SOFT": "#eef2ff", "HOVER": "#f1f5f9", "SHADOW": "rgba(15,23,42,.05)",
     },
     "Dark": {
-        # Premium Blue Navy workspace with crisp electric-blue accents.
-        "BG": "#071426", "SIDEBAR": "#0a1b32", "CARD": "#102744", "BORDER": "#1e3a5f", "TEXT": "#edf5ff",
-        "MUTED": "#9db2cc", "ACCENT": "#4da3ff", "ACCENT_SOFT": "rgba(77,163,255,.16)", "HOVER": "rgba(77,163,255,.10)", "SHADOW": "rgba(0,0,0,.36)",
+        # Premium Graphite + Royal Violet workspace.
+        "BG": "#111318", "SIDEBAR": "#171923", "CARD": "#1e202b", "BORDER": "#353746", "TEXT": "#f3f2f8",
+        "MUTED": "#aaa9b8", "ACCENT": "#a78bfa", "ACCENT_SOFT": "rgba(167,139,250,.16)", "HOVER": "rgba(167,139,250,.10)", "SHADOW": "rgba(0,0,0,.38)",
     },
 }
 
@@ -424,7 +424,7 @@ _PHASE4_CSS = """
     transition: border-color .16s ease, box-shadow .16s ease !important;
 }
 .main [data-testid="stVerticalBlockBorderWrapper"]:hover {
-    border-color: rgba(56,189,248,.38) !important; box-shadow: 0 7px 22px __SHADOW__ !important;
+    border-color: rgba(167,139,250,.38) !important; box-shadow: 0 7px 22px __SHADOW__ !important;
 }
 .main [data-testid="stVerticalBlockBorderWrapper"] h1,
 .main [data-testid="stVerticalBlockBorderWrapper"] h2,
