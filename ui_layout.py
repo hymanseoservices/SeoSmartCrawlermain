@@ -412,9 +412,81 @@ _THEMES = {
 }
 
 
+
+# Phase 4: page sections, workflow panels, result areas and table toolbars.
+_PHASE4_CSS = """
+<style>
+/* Page section rhythm and nested workflow panels */
+.main [data-testid="stVerticalBlockBorderWrapper"] {
+    background: linear-gradient(145deg, __CARD__ 0%, rgba(13,34,59,.96) 100%) !important;
+    border: 1px solid __BORDER__ !important; border-radius: 15px !important;
+    padding: 17px 19px !important; box-shadow: 0 5px 18px __SHADOW__ !important;
+    transition: border-color .16s ease, box-shadow .16s ease !important;
+}
+.main [data-testid="stVerticalBlockBorderWrapper"]:hover {
+    border-color: rgba(56,189,248,.38) !important; box-shadow: 0 7px 22px __SHADOW__ !important;
+}
+.main [data-testid="stVerticalBlockBorderWrapper"] h1,
+.main [data-testid="stVerticalBlockBorderWrapper"] h2,
+.main [data-testid="stVerticalBlockBorderWrapper"] h3 {
+    color: __TEXT__ !important; letter-spacing: -.2px !important;
+}
+.main [data-testid="stCaptionContainer"], .main small, .main [data-testid="stMarkdownContainer"] p {
+    color: __TEXT__ !important;
+}
+.main [data-testid="stCaptionContainer"] { opacity: .78 !important; }
+/* Tabs become clear page-level workspaces */
+.main [data-testid="stTabs"] [role="tab"] {
+    padding: 9px 14px !important; border-radius: 9px 9px 0 0 !important;
+    transition: color .15s ease, background .15s ease !important;
+}
+.main [data-testid="stTabs"] [role="tab"]:hover { background: __HOVER__ !important; }
+.main [data-testid="stTabs"] [role="tab"][aria-selected="true"] {
+    background: __ACCENT_SOFT__ !important; font-weight: 750 !important;
+}
+/* Dataframe toolbar and table surroundings */
+.main [data-testid="stDataFrame"], .main [data-testid="stDataEditor"] {
+    background: __CARD__ !important; border: 1px solid __BORDER__ !important;
+    border-radius: 13px !important; padding: 3px !important;
+}
+.main [data-testid="stDataFrame"] button, .main [data-testid="stDataEditor"] button {
+    border-radius: 8px !important;
+}
+.main [data-testid="stDataFrame"] [data-testid="stToolbar"],
+.main [data-testid="stDataEditor"] [data-testid="stToolbar"] {
+    background: __CARD__ !important; border-bottom: 1px solid __BORDER__ !important;
+}
+/* Expandable result/detail sections */
+.main [data-testid="stExpander"] {
+    border: 1px solid __BORDER__ !important; border-radius: 12px !important;
+    background: __CARD__ !important; margin: 7px 0 !important;
+}
+.main [data-testid="stExpander"] summary {
+    padding: 10px 13px !important; font-weight: 700 !important; color: __TEXT__ !important;
+}
+.main [data-testid="stExpander"] summary:hover { background: __HOVER__ !important; }
+/* Alerts, code/output previews and empty states */
+.main [data-testid="stAlert"] {
+    border: 1px solid __BORDER__ !important; border-radius: 12px !important;
+    box-shadow: 0 3px 12px __SHADOW__ !important;
+}
+.main pre, .main [data-testid="stCode"] {
+    background: #07111f !important; border: 1px solid __BORDER__ !important;
+    border-radius: 11px !important;
+}
+.main [data-testid="stProgress"] { margin: 8px 0 12px 0 !important; }
+.main [data-testid="stDivider"] { border-color: __BORDER__ !important; }
+/* Consistent action groups and compact secondary controls */
+.main [data-testid="stHorizontalBlock"] { gap: 12px !important; }
+.main div.stButton > button:disabled, .main div.stDownloadButton > button:disabled {
+    opacity: .48 !important; cursor: not-allowed !important;
+}
+.main [data-testid="stForm"] { box-shadow: 0 4px 16px __SHADOW__ !important; }
+</style>
+"""
 def apply_modern_theme(mode: str = "Light") -> None:
     """Screenshot-style look: clean sidebar, top bar, cards, buttons. Purani theme ke baad call karein."""
-    css = _MODERN_CSS + _PHASE3_CSS
+    css = _MODERN_CSS + _PHASE3_CSS + _PHASE4_CSS
     for key, value in _THEMES.get(mode, _THEMES["Light"]).items():
         css = css.replace(f"__{key}__", value)
     st.markdown(css, unsafe_allow_html=True)
